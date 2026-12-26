@@ -430,67 +430,125 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
    ОСЬ ПРОТИВ СССР · данные: оружие, классы, команды, карта
    ============================================================ */
 
-/* ---- оружие (придумано для альт-истории 2033 года) ---- */
+/* ---- оружие (придумано для альт-истории 2033 года), у каждой стороны своё ---- */
 const WEAPONS = {
-  pistol: {
-    name: 'ТТ-33', short: 'ТТ-33', role: 'Пистолет', price: 0,
-    dmg: 34, magSize: 8, cd: 0.24, spread: 0.022, reload: 1.05,
+  /* ---------- СССР ---------- */
+  pm: {
+    name: 'Пистолет Макарова', short: 'ПМ', role: 'Пистолет', view: 'pistol', team: 'ussr', price: 0,
+    dmg: 30, magSize: 8, cd: 0.22, spread: 0.022, reload: 1.05,
     pellets: 1, auto: false, col: 0xffe0a0, tracer: 0xffe0a0
   },
-  smg: {
-    name: 'ППШ-44', short: 'ППШ-44', role: 'Пистолет-пулемёт', price: 150,
-    dmg: 21, magSize: 35, cd: 0.085, spread: 0.055, reload: 1.8,
+  tt33: {
+    name: 'ТТ-33', short: 'ТТ-33', role: 'Пистолет', view: 'pistol', team: 'ussr', price: 60,
+    dmg: 36, magSize: 8, cd: 0.24, spread: 0.02, reload: 1.1,
+    pellets: 1, auto: false, col: 0xffe0a0, tracer: 0xffe0a0
+  },
+  ppsh41: {
+    name: 'ППШ-41', short: 'ППШ-41', role: 'Пистолет-пулемёт', view: 'smg', team: 'ussr', price: 150,
+    dmg: 22, magSize: 71, cd: 0.08, spread: 0.055, reload: 2.2,
     pellets: 1, auto: true, col: 0xffd890, tracer: 0xffd890
   },
-  rifle: {
-    name: 'Штурм-44', short: 'ШТУРМ-44', role: 'Автомат', price: 220,
-    dmg: 29, magSize: 30, cd: 0.11, spread: 0.036, reload: 2.0,
-    pellets: 1, auto: true, col: 0xffcf80, tracer: 0xffcf80
+  mosin: {
+    name: 'Мосинка', short: 'МОСИНКА', role: 'Винтовка', view: 'sniper', team: 'ussr', price: 280,
+    dmg: 95, magSize: 5, cd: 1.15, spread: 0.006, reload: 2.3,
+    pellets: 1, auto: false, col: 0xbfe8ff, tracer: 0xbfe8ff
   },
-  lmg: {
-    name: 'ДС-39', short: 'ДС-39', role: 'Пулемёт', price: 300,
-    dmg: 24, magSize: 60, cd: 0.075, spread: 0.075, reload: 3.2,
-    pellets: 1, auto: true, col: 0xffd060, tracer: 0xffd060
-  },
-  shotgun: {
-    name: 'ТОЗ-Б', short: 'ТОЗ-Б', role: 'Дробовик', price: 200,
+  tozb: {
+    name: 'ТОЗ-Б', short: 'ТОЗ-Б', role: 'Дробовик', view: 'shotgun', team: 'ussr', price: 200,
     dmg: 14, magSize: 5, cd: 0.85, spread: 0.19, reload: 1.9,
     pellets: 8, auto: false, col: 0xffb060, tracer: 0xffb060
   },
-  sniper: {
-    name: 'Мосинка-33', short: 'МОСИНКА', role: 'Винтовка', price: 280,
-    dmg: 95, magSize: 5, cd: 1.15, spread: 0.006, reload: 2.3,
+  ds39: {
+    name: 'ДС-39', short: 'ДС-39', role: 'Пулемёт', view: 'lmg', team: 'ussr', price: 300,
+    dmg: 24, magSize: 60, cd: 0.075, spread: 0.075, reload: 3.2,
+    pellets: 1, auto: true, col: 0xffd060, tracer: 0xffd060
+  },
+  sg43: {
+    name: 'СГ-43', short: 'СГ-43', role: 'Станковый пулемёт', view: 'lmg', team: 'ussr', price: 380,
+    dmg: 27, magSize: 100, cd: 0.07, spread: 0.085, reload: 3.6,
+    pellets: 1, auto: true, col: 0xffd060, tracer: 0xffd060
+  },
+
+  /* ---------- СТРАНЫ ОСИ ---------- */
+  luger: {
+    name: 'Люгер', short: 'ЛЮГЕР', role: 'Пистолет', view: 'pistol', team: 'axis', price: 0,
+    dmg: 32, magSize: 8, cd: 0.21, spread: 0.02, reload: 1.0,
+    pellets: 1, auto: false, col: 0xffe0a0, tracer: 0xffe0a0
+  },
+  mp40: {
+    name: 'MP-40', short: 'MP-40', role: 'Пистолет-пулемёт', view: 'smg', team: 'axis', price: 150,
+    dmg: 23, magSize: 32, cd: 0.085, spread: 0.05, reload: 1.75,
+    pellets: 1, auto: true, col: 0xffd890, tracer: 0xffd890
+  },
+  stg44: {
+    name: 'StG-44', short: 'StG-44', role: 'Автомат', view: 'rifle', team: 'axis', price: 220,
+    dmg: 30, magSize: 30, cd: 0.11, spread: 0.034, reload: 2.0,
+    pellets: 1, auto: true, col: 0xffcf80, tracer: 0xffcf80
+  },
+  mauser98: {
+    name: 'Mauser-98k', short: 'MAUSER', role: 'Винтовка', view: 'sniper', team: 'axis', price: 280,
+    dmg: 96, magSize: 5, cd: 1.15, spread: 0.006, reload: 2.3,
     pellets: 1, auto: false, col: 0xbfe8ff, tracer: 0xbfe8ff
+  },
+  mg32: {
+    name: 'MG-32', short: 'MG-32', role: 'Пулемёт', view: 'lmg', team: 'axis', price: 320,
+    dmg: 25, magSize: 75, cd: 0.07, spread: 0.07, reload: 3.4,
+    pellets: 1, auto: true, col: 0xffd060, tracer: 0xffd060
   }
 };
-const WEAPON_ORDER = ['pistol', 'smg', 'rifle', 'lmg', 'shotgun', 'sniper'];
+const WEAPON_IDS = Object.keys(WEAPONS);
+const WEAPON_ORDER = WEAPON_IDS;   /* обратная совместимость */
+
+/* ---- арсенал класса у каждой стороны ---- */
+const ARSENAL = {
+  ussr: {
+    assault:  ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
+    medic:    ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
+    engineer: ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
+    radioman: ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
+    mg:       ['ds39', 'sg43']
+  },
+  axis: {
+    assault:  ['luger', 'mp40', 'stg44', 'mauser98'],
+    medic:    ['luger', 'mp40', 'stg44', 'mauser98'],
+    engineer: ['luger', 'mp40', 'stg44', 'mauser98'],
+    radioman: ['luger', 'mp40', 'stg44', 'mauser98'],
+    mg:       ['mg32', 'luger']
+  }
+};
+
+/* ---- основное (стартовое) оружие класса у каждой стороны ---- */
+const DEFAULT_PRIMARY = {
+  ussr: { assault: 'ppsh41', medic: 'ppsh41', mg: 'ds39', engineer: 'tozb', radioman: 'ppsh41' },
+  axis: { assault: 'stg44', medic: 'mp40', mg: 'mg32', engineer: 'mp40', radioman: 'stg44' }
+};
 
 /* ---- классы ---- */
 const CLASSES = {
   assault: {
-    name: 'ШТУРМОВИК', short: 'ШТУРМ', weapon: 'rifle', hp: 100,
+    name: 'ШТУРМОВИК', short: 'ШТУРМ', hp: 100,
     ability: 'Граната', abilityCd: 8, abilityIcon: 'ГР',
-    desc: 'Автомат «Штурм-44» и осколочная граната. Универсал ближнего боя.'
+    desc: 'Основное оружие своей стороны и осколочная граната. Универсал ближнего боя.'
   },
   medic: {
-    name: 'МЕДИК', short: 'МЕДИК', weapon: 'smg', hp: 100,
+    name: 'МЕДИК', short: 'МЕДИК', hp: 100,
     ability: 'Лечение', abilityCd: 9, abilityIcon: '+',
-    desc: 'ППШ-44. Лечит себя и раненых союзников рядом с собой.'
+    desc: 'ПП своей стороны. Лечит себя и раненых союзников рядом с собой.'
   },
   mg: {
-    name: 'ПУЛЕМЁТЧИК', short: 'ПУЛЕМЁТ', weapon: 'lmg', hp: 140,
+    name: 'ПУЛЕМЁТЧИК', short: 'ПУЛЕМЁТ', hp: 140,
     ability: '—', abilityCd: 0, abilityIcon: '—',
-    desc: 'Ручной пулемёт ДС-39 и усиленная броня: 140 HP вместо 100.'
+    desc: 'Пулемёт своей стороны и усиленная броня: 140 HP вместо 100.'
   },
   engineer: {
-    name: 'ИНЖЕНЕР', short: 'ИНЖЕНЕР', weapon: 'shotgun', hp: 100,
+    name: 'ИНЖЕНЕР', short: 'ИНЖЕНЕР', hp: 100,
     ability: 'Миномёт', abilityCd: 14, abilityIcon: 'МН',
-    desc: 'Дробовик ТОЗ-Б. Ставит автоматический миномёт, бьющий по врагам.'
+    desc: 'Дробовик/ПП своей стороны. Ставит автоматический миномёт, бьющий по врагам.'
   },
   radioman: {
-    name: 'РАДИСТ', short: 'РАДИСТ', weapon: 'rifle', hp: 100,
+    name: 'РАДИСТ', short: 'РАДИСТ', hp: 100,
     ability: 'Бомбардировка', abilityCd: 20, abilityIcon: 'АР',
-    desc: 'Автомат «Штурм-44» и рация: наводит артиллерийский налёт по точке.'
+    desc: 'Автомат/ПП своей стороны и рация: наводит артиллерийский налёт по точке.'
   }
 };
 const CLASS_ORDER = ['assault', 'medic', 'mg', 'engineer', 'radioman'];
@@ -597,11 +655,12 @@ const MAP_DEF = {
   ],
   /* склад: оружие и припасы на карте */
   loot: [
-    { type: 'smg', x: 520, y: 220 },
-    { type: 'shotgun', x: 400, y: 300 },
-    { type: 'lmg', x: 520, y: 380 },
-    { type: 'rifle', x: 590, y: 300 },
-    { type: 'sniper', x: 640, y: 300 },
+    { type: 'ppsh41', x: 520, y: 220 },
+    { type: 'stg44', x: 400, y: 300 },
+    { type: 'tozb', x: 520, y: 380 },
+    { type: 'mp40', x: 590, y: 300 },
+    { type: 'mosin', x: 640, y: 300 },
+    { type: 'mauser98', x: 560, y: 300 },
     { type: 'ammo', x: 360, y: 480, amount: 40 },
     { type: 'medkit', x: 648, y: 250 },
     { type: 'ammo', x: 250, y: 330, amount: 30 },
@@ -1146,19 +1205,14 @@ function buildMap() {
 }
 
 /* ---------- пикапы ---------- */
-const PICK = {
-  pistol: { col: 0xd8c090, label: 'ПИСТОЛЕТ ТТ-33', h: 26 },
-  smg: { col: 0xb0a0ff, label: 'ППШ-44', h: 26 },
-  rifle: { col: 0xffcf80, label: 'ШТУРМ-44', h: 26 },
-  lmg: { col: 0xffd060, label: 'ДС-39', h: 26 },
-  shotgun: { col: 0xffb060, label: 'ТОЗ-Б', h: 26 },
-  sniper: { col: 0xbfe8ff, label: 'МОСИНКА-33', h: 26 },
-  ammo: { col: 0xd9a24a, label: 'ПАТРОНЫ', h: 16 },
-  medkit: { col: 0x62d87a, label: 'АПТЕЧКА', h: 20 }
-};
+const PICK = {};
+WEAPON_IDS.forEach(id => { PICK[id] = { col: WEAPONS[id].col, label: WEAPONS[id].name, h: 26 }; });
+PICK.ammo = { col: 0xd9a24a, label: 'ПАТРОНЫ', h: 16 };
+PICK.medkit = { col: 0x62d87a, label: 'АПТЕЧКА', h: 20 };
 
 function pickupMesh(type) {
   const cfg = PICK[type] || PICK.ammo;
+  const view = WEAPONS[type] ? WEAPONS[type].view : '';
   const g = new THREE.Group();
   const m = mat(null, cfg.col, .4, .55);
   if (type === 'medkit') {
@@ -1168,16 +1222,16 @@ function pickupMesh(type) {
   } else if (type === 'ammo') {
     g.add(box(22, 14, 16, m, 0, 14, 0));
     g.add(box(16, 4, 10, mat(null, 0x3a2a18, .8), 0, 23, 0));
-  } else if (type === 'pistol') {
+  } else if (view === 'pistol') {
     g.add(box(7, 7, 22, m, 0, 16, 0));
     g.add(box(6, 14, 7, mat(null, 0x2a2620, .7, .3), 0, 8, 6));
   } else {
     /* любое длинноствольное оружие */
     g.add(box(7, 8, 46, m, 0, 16, 0));
     g.add(box(6, 12, 12, mat(null, 0x2a2620, .7, .3), 0, 10, 10));
-    if (type === 'lmg') g.add(box(8, 10, 16, mat(null, 0x2a2620, .7, .3), 0, 8, -8));
-    if (type === 'sniper') g.add(cyl(3, 26, mat('metal', 0x2a2e32, .5, .6), 0, 24, -6, 8).rotateX(Math.PI / 2));
-    if (type === 'shotgun') g.add(box(6, 6, 34, mat(null, 0x6a4a2a, .8), 0, 8, -6));
+    if (view === 'lmg') g.add(box(8, 10, 16, mat(null, 0x2a2620, .7, .3), 0, 8, -8));
+    if (view === 'sniper') g.add(cyl(3, 26, mat('metal', 0x2a2e32, .5, .6), 0, 24, -6, 8).rotateX(Math.PI / 2));
+    if (view === 'shotgun') g.add(box(6, 6, 34, mat(null, 0x6a4a2a, .8), 0, 8, -6));
   }
   const s = glow(cfg.col, 70, .55);
   s.position.y = 18;
@@ -1214,15 +1268,9 @@ const PLAYER = {
   invuln: 0, bob: 0, bobT: 0, recoil: 0, kick: 0,
   respawnT: 0, abilityCd: 0, lastHitBy: null, sprint: false,
   strafeLean: 0, steps: 0,
-  weapons: {
-    pistol: { owned: false, mag: 0, reserve: 0 },
-    smg: { owned: false, mag: 0, reserve: 0 },
-    rifle: { owned: false, mag: 0, reserve: 0 },
-    lmg: { owned: false, mag: 0, reserve: 0 },
-    shotgun: { owned: false, mag: 0, reserve: 0 },
-    sniper: { owned: false, mag: 0, reserve: 0 }
-  }
+  weapons: {}
 };
+WEAPON_IDS.forEach(id => { PLAYER.weapons[id] = { owned: false, mag: 0, reserve: 0 }; });
 
 const keys = {};
 const MOUSE = { down: false, right: false, locked: false, sens: 1.0 };
@@ -1322,6 +1370,7 @@ let viewGunMesh = null;
 function buildViewGun(kind) {
   if (viewGunMesh) { VIEWGUN.remove(viewGunMesh); viewGunMesh = null; }
   if (!anyWeapon() || !kind) return;
+  kind = (WEAPONS[kind] && WEAPONS[kind].view) || kind;
   const g = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0x6a7078, roughness: .5, metalness: .5 });
   const steel = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0xa6aeb6, roughness: .3, metalness: .8 });
@@ -1510,8 +1559,13 @@ function updateEffects(dt) {
 function wcfg() { return WEAPONS[PLAYER.weapon]; }
 function wcur() { return PLAYER.weapons[PLAYER.weapon]; }
 function anyWeapon() {
-  for (const k of WEAPON_ORDER) if (PLAYER.weapons[k].owned) return true;
+  for (const k of WEAPON_IDS) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned) return true;
   return false;
+}
+function weaponSlotsList() {
+  const list = (MATCH.arsenal || []).slice();
+  for (const k of WEAPON_IDS) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned && list.indexOf(k) < 0) list.push(k);
+  return list;
 }
 
 function fireWeapon() {
@@ -1568,7 +1622,7 @@ function fireWeapon() {
     addTracer(muzzleWorld.x, muzzleWorld.y, muzzleWorld.z,
       wx(hitX), Math.max(10, ey), wz(hitY), w.tracer);
   }
-  sfx.shot(PLAYER.weapon);
+  sfx.shot((WEAPONS[PLAYER.weapon] || {}).view || PLAYER.weapon);
   if (st.mag === 0 && st.reserve > 0) startReload();
   updateHud();
 }
@@ -1645,6 +1699,7 @@ function takePickup(p) {
       PLAYER.weapon = t;
       PLAYER.reloading = 0;
       buildViewGun(t);
+      buildWeaponSlots();
     } else {
       st.reserve += w.magSize * 2;
     }
@@ -1831,12 +1886,11 @@ function bindInput() {
     keys[e.code] = true;
     if (e.code === 'Escape') { togglePause(); return; }
     if (MATCH.phase !== 'live') return;
-    if (e.code === 'Digit1') switchWeapon('pistol');
-    if (e.code === 'Digit2') switchWeapon('smg');
-    if (e.code === 'Digit3') switchWeapon('rifle');
-    if (e.code === 'Digit4') switchWeapon('lmg');
-    if (e.code === 'Digit5') switchWeapon('shotgun');
-    if (e.code === 'Digit6') switchWeapon('sniper');
+    if (/^Digit[1-9]$/.test(e.code)) {
+      const idx = (+e.code.slice(5)) - 1;
+      const list = weaponSlotsList();
+      if (list[idx]) switchWeapon(list[idx]);
+    }
     if (e.code === 'KeyR') startReload();
     if (e.code === 'KeyG') useAbility();
     if (e.code === 'Space') e.preventDefault();
@@ -1984,6 +2038,8 @@ function botMesh(b) {
   const sc = b.cls === 'mg' ? 1.1 : 1;
   const kk = k * sc;
   const mm = v => v * kk;
+  const w = WEAPONS[b.weapon] || WEAPONS.stg44;
+  const view = w.view || 'rifle';
 
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(mm(.42), mm(.34), mm(1.0), 8), bodyM);
   torso.position.y = mm(1.05);
@@ -2021,12 +2077,11 @@ function botMesh(b) {
   armR.position.x = mm(.5);
   g.add(armL, armR);
 
-  const w = WEAPONS[b.weapon] || WEAPONS.rifle;
-  const gunLen = b.weapon === 'sniper' ? 1.3 : (b.weapon === 'smg' ? .8 : 1.0);
+  const gunLen = view === 'sniper' ? 1.3 : (view === 'smg' ? .8 : 1.0);
   const gun = new THREE.Mesh(new THREE.BoxGeometry(mm(.14), mm(.14), mm(gunLen)), mat('metal', 0x22262a, .6, .6));
   gun.position.set(mm(.26), mm(1.1), mm(-.5));
   g.add(gun);
-  if (b.weapon === 'lmg') {
+  if (view === 'lmg') {
     g.add(new THREE.Mesh(new THREE.BoxGeometry(mm(.24), mm(.3), mm(.24)), mat('metal', 0x3a3e42, .6, .5))).position.set(mm(.26), mm(.92), mm(-.42));
   }
 
@@ -2052,9 +2107,12 @@ function makeRoster() {
   for (const team of TEAM_ORDER) {
     for (let i = 0; i < GAME_CFG.botsPerTeam; i++) {
       const cls = pick(CLASS_ORDER);
+      const arsenal = ARSENAL[team] || ARSENAL.ussr;
+      const list = arsenal[cls] || arsenal.assault;
+      const weapon = pick(list);
       BOTS.push({
         id: team + '_' + i, name: pool[ni++ % pool.length], team: team,
-        cls: cls, weapon: CLASSES[cls].weapon,
+        cls: cls, weapon: weapon,
         kills: 0, deaths: 0, alive: false, e: null, respawnT: 0
       });
     }
@@ -2343,33 +2401,31 @@ function grantIfBroke() {
 }
 
 function resetLoadout() {
-  for (const k of WEAPON_ORDER) {
+  for (const k of WEAPON_IDS) {
+    if (!PLAYER.weapons[k]) continue;
     PLAYER.weapons[k].owned = false;
     PLAYER.weapons[k].mag = 0;
     PLAYER.weapons[k].reserve = 0;
   }
-  const cls = CLASSES[MATCH.cls] || CLASSES.assault;
+  const clsKey = MATCH.cls || 'assault';
+  const cls = CLASSES[clsKey] || CLASSES.assault;
   PLAYER.maxhp = cls.hp;
   PLAYER.hp = cls.hp;
-  /* пистолет — всегда */
-  const p = PLAYER.weapons.pistol, pw = WEAPONS.pistol;
-  p.owned = true; p.mag = pw.magSize; p.reserve = pw.magSize * 2;
-  /* основное оружие класса */
-  const prim = cls.weapon;
-  if (prim && prim !== 'pistol') {
-    const st = PLAYER.weapons[prim], w = WEAPONS[prim];
-    st.owned = true; st.mag = w.magSize; st.reserve = w.magSize * 3;
-    PLAYER.weapon = prim;
-  } else {
-    PLAYER.weapon = 'pistol';
-  }
+  /* стартовое оружие класса для этой команды */
+  const startWep = DEFAULT_PRIMARY[MATCH.team][clsKey] || MATCH.arsenal[0];
+  if (!PLAYER.weapons[startWep]) PLAYER.weapons[startWep] = { owned: false, mag: 0, reserve: 0 };
+  PLAYER.weapons[startWep].owned = true;
+  const wsrc = WEAPONS[startWep];
+  PLAYER.weapons[startWep].mag = wsrc.magSize;
+  PLAYER.weapons[startWep].reserve = wsrc.magSize * 3;
+  PLAYER.weapon = startWep;
   PLAYER.reloading = 0; PLAYER.fireCd = 0; PLAYER.abilityCd = 0;
   buildViewGun(PLAYER.weapon);
 }
 function refillOwnedWeapons() {
-  for (const k of WEAPON_ORDER) {
+  for (const k of WEAPON_IDS) {
     const st = PLAYER.weapons[k];
-    if (!st.owned) continue;
+    if (!st || !st.owned) continue;
     const w = WEAPONS[k];
     st.mag = w.magSize;
     st.reserve = w.magSize * 3;
@@ -2381,6 +2437,8 @@ function startMatch(team, cls) {
   readMatchConfig();
   MATCH.team = team;
   MATCH.cls = cls;
+  /* арсенал стороны для выбранного класса */
+  MATCH.arsenal = (ARSENAL[team] || ARSENAL.ussr)[cls] || (ARSENAL[team] || ARSENAL.ussr).assault;
   MATCH.round = 1;
   MATCH.rounds = GAME_CFG.rounds;
   MATCH.roundWins = { ussr: 0, axis: 0 };
@@ -2635,8 +2693,10 @@ function fmtTime(s) {
 }
 function buildWeaponSlots() {
   if (!HU.weaponSlots) return;
-  HU.weaponSlots.innerHTML = WEAPON_ORDER.map((k, i) =>
-    '<span data-w="' + k + '"><kbd>' + (i + 1) + '</kbd>' + WEAPONS[k].short + '</span>').join('');
+  const list = (MATCH.arsenal || []).slice();
+  for (const k of WEAPON_IDS) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned && list.indexOf(k) < 0) list.push(k);
+  HU.weaponSlots.innerHTML = list.map((k, i) =>
+    '<span data-w="' + k + '"><kbd>' + (i + 1) + '</kbd>' + (WEAPONS[k] ? WEAPONS[k].short : '') + '</span>').join('');
 }
 function updateHud() {
   if (!HU.hpBar) return;
@@ -2714,8 +2774,10 @@ function renderTeamSelect() {
 function renderBuy() {
   if (!HU.buyList) return;
   const ownedCls = CLASSES[MATCH.cls];
-  const list = WEAPON_ORDER.filter(k => k !== 'pistol');
-  HU.buyList.innerHTML = list.map(id => {
+  const team = MATCH.team || 'ussr';
+  const cls = MATCH.cls || 'assault';
+  const arsenal = (ARSENAL[team] || ARSENAL.ussr)[cls] || (ARSENAL[team] || ARSENAL.ussr).assault;
+  HU.buyList.innerHTML = arsenal.map(id => {
     const w = WEAPONS[id];
     const st = PLAYER.weapons[id];
     const owned = st && st.owned;
@@ -2728,7 +2790,7 @@ function renderBuy() {
       '<div class="bc-foot"><span class="bc-price">' + (owned ? 'патроны · ' : '') + price + ' ₽</span>' +
       '<button class="btn bc-buy" data-w="' + id + '"' + (can ? '' : ' disabled') + '>' +
       (owned ? 'Докупить' : 'Купить') + '</button></div>' +
-      (id === ownedCls.weapon ? '<span class="bc-tag">ОРУЖИЕ КЛАССА</span>' : '') +
+      (id === (DEFAULT_PRIMARY[team] && DEFAULT_PRIMARY[team][cls]) ? '<span class="bc-tag">СТАРТОВОЕ</span>' : '') +
       '</div>';
   }).join('');
   if (HU.buyMoney) HU.buyMoney.textContent = Math.round(MATCH.money) + ' ₽';
@@ -2938,8 +3000,6 @@ window.__DBG = {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
-
-})();
 
 </script>
 </body>
