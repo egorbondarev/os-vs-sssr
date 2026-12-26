@@ -453,6 +453,16 @@ const WEAPONS = {
     dmg: 95, magSize: 5, cd: 1.15, spread: 0.006, reload: 2.3,
     pellets: 1, auto: false, col: 0xbfe8ff, tracer: 0xbfe8ff
   },
+  mosin_scoped: {
+    name: 'Мосинка с прицелом', short: 'МОСИНКА-О', role: 'Снайперская винтовка', view: 'sniper', team: 'ussr', price: 300,
+    dmg: 105, magSize: 5, cd: 1.25, spread: 0.0035, reload: 2.4,
+    pellets: 1, auto: false, col: 0xbfe8ff, tracer: 0xbfe8ff
+  },
+  svd: {
+    name: 'СВД', short: 'СВД', role: 'Снайперская винтовка', view: 'sniper', team: 'ussr', price: 430,
+    dmg: 88, magSize: 10, cd: 0.4, spread: 0.008, reload: 2.6,
+    pellets: 1, auto: false, col: 0xbfe8ff, tracer: 0xbfe8ff
+  },
   tozb: {
     name: 'ТОЗ-Б', short: 'ТОЗ-Б', role: 'Дробовик', view: 'shotgun', team: 'ussr', price: 200,
     dmg: 14, magSize: 5, cd: 0.85, spread: 0.19, reload: 1.9,
@@ -490,6 +500,11 @@ const WEAPONS = {
     dmg: 96, magSize: 5, cd: 1.15, spread: 0.006, reload: 2.3,
     pellets: 1, auto: false, col: 0xbfe8ff, tracer: 0xbfe8ff
   },
+  fg42: {
+    name: 'FG-42', short: 'FG-42', role: 'Снайперская винтовка', view: 'sniper', team: 'axis', price: 430,
+    dmg: 82, magSize: 20, cd: 0.32, spread: 0.012, reload: 2.4,
+    pellets: 1, auto: true, col: 0xbfe8ff, tracer: 0xbfe8ff
+  },
   mg32: {
     name: 'MG-32', short: 'MG-32', role: 'Пулемёт', view: 'lmg', team: 'axis', price: 320,
     dmg: 25, magSize: 75, cd: 0.07, spread: 0.07, reload: 3.4,
@@ -506,6 +521,7 @@ const ARSENAL = {
     medic:    ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
     engineer: ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
     radioman: ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
+    sniper:   ['pm', 'mosin_scoped', 'svd'],
     mg:       ['ds39', 'sg43']
   },
   axis: {
@@ -513,14 +529,15 @@ const ARSENAL = {
     medic:    ['luger', 'mp40', 'stg44', 'mauser98'],
     engineer: ['luger', 'mp40', 'stg44', 'mauser98'],
     radioman: ['luger', 'mp40', 'stg44', 'mauser98'],
+    sniper:   ['luger', 'fg42'],
     mg:       ['mg32', 'luger']
   }
 };
 
 /* ---- основное (стартовое) оружие класса у каждой стороны ---- */
 const DEFAULT_PRIMARY = {
-  ussr: { assault: 'ppsh41', medic: 'ppsh41', mg: 'ds39', engineer: 'tozb', radioman: 'ppsh41' },
-  axis: { assault: 'stg44', medic: 'mp40', mg: 'mg32', engineer: 'mp40', radioman: 'stg44' }
+  ussr: { assault: 'ppsh41', medic: 'ppsh41', mg: 'ds39', engineer: 'tozb', radioman: 'ppsh41', sniper: 'mosin_scoped' },
+  axis: { assault: 'stg44', medic: 'mp40', mg: 'mg32', engineer: 'mp40', radioman: 'stg44', sniper: 'fg42' }
 };
 
 /* ---- классы ---- */
@@ -549,9 +566,14 @@ const CLASSES = {
     name: 'РАДИСТ', short: 'РАДИСТ', hp: 100,
     ability: 'Бомбардировка', abilityCd: 20, abilityIcon: 'АР',
     desc: 'Автомат/ПП своей стороны и рация: наводит артиллерийский налёт по точке.'
+  },
+  sniper: {
+    name: 'СНАЙПЕР', short: 'СНАЙП', hp: 100,
+    ability: '—', abilityCd: 0, abilityIcon: '—',
+    desc: 'Снайперская винтовка своей стороны, точный огонь на дальней дистанции.'
   }
 };
-const CLASS_ORDER = ['assault', 'medic', 'mg', 'engineer', 'radioman'];
+const CLASS_ORDER = ['assault', 'medic', 'mg', 'engineer', 'radioman', 'sniper'];
 
 /* ---- команды ---- */
 const TEAM_INFO = {
@@ -661,6 +683,9 @@ const MAP_DEF = {
     { type: 'mp40', x: 590, y: 300 },
     { type: 'mosin', x: 640, y: 300 },
     { type: 'mauser98', x: 560, y: 300 },
+    { type: 'mosin_scoped', x: 480, y: 260 },
+    { type: 'svd', x: 610, y: 220 },
+    { type: 'fg42', x: 610, y: 370 },
     { type: 'ammo', x: 360, y: 480, amount: 40 },
     { type: 'medkit', x: 648, y: 250 },
     { type: 'ammo', x: 250, y: 330, amount: 30 },
