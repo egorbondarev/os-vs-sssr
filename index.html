@@ -23,7 +23,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--txt); font-family: var(--font); }
 #stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
-#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: saturate(1.42) contrast(1.10) brightness(1.02); }
 .hidden { display: none !important; }
 
 /* ---------------- screens ---------------- */
@@ -179,7 +179,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
 #hint, #flash, #vign, #hurt { position: absolute; inset: 0; pointer-events: none; }
 #hint { display: none; }
 #flash { background: #fff; opacity: 0; }
-#vign { box-shadow: inset 0 0 180px rgba(0, 0, 0, .55); z-index: 2; }
+#vign { box-shadow: inset 0 0 200px rgba(0, 0, 0, .28); z-index: 2; }
 #hurt { background: radial-gradient(ellipse at center, rgba(180, 20, 10, 0) 45%, rgba(180, 20, 10, .85) 100%); opacity: 0; transition: opacity .18s ease; z-index: 3; }
 #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 4; }
 #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(255, 255, 255, .85); box-shadow: 0 0 2px rgba(0, 0, 0, .8); }
@@ -608,15 +608,16 @@ const BOT_NAMES = [
 /* ---- карта: 1000 x 680, S = 3 см на единицу ---- */
 const MAP_DEF = {
   theme: {
-    bg: 0x0a0e16, fog: 0x0a0e16, fogD: 0.00020,
-    hemi: [0x9ab2d4, 0x2a2c30, 0.82], amb: 0x3c4450, ambI: 0.85, moonI: 1.15,
-    floor: ['asphalt', 0x44464a],
+    bg: 0xc9e0f4, fog: 0xc9e0f4, fogD: 0.00012,
+    sky: [0x2a7be0, 0xcfe6fb],
+    hemi: [0xcfe4ff, 0x8a7d5c, 0.5], amb: 0xbcd0e6, ambI: 0.16, moonI: 2.55,
+    floor: ['asphalt', 0x8f9296],
     lamps: [
-      [0xffc078, 1.5, 760, 86, 400, 200],
-      [0xffc078, 1.4, 760, 86, 400, 470],
-      [0xffe0b0, 1.7, 820, 500, 430, 330],
-      [0xffc078, 1.5, 780, 880, 430, 340],
-      [0x9ad0ff, 1.0, 640, 500, 380, 80]
+      [0xffe6b0, 0.5, 620, 86, 400, 200],
+      [0xffe6b0, 0.45, 620, 86, 400, 470],
+      [0xfff0c8, 0.55, 680, 500, 430, 330],
+      [0xffe6b0, 0.5, 640, 880, 430, 340],
+      [0xbfe4ff, 0.4, 520, 500, 380, 80]
     ]
   },
   props: [
@@ -742,13 +743,38 @@ const renderer = new THREE.WebGLRenderer({ canvas: els.cv, antialias: true, powe
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.06;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0a0e16);
-scene.fog = new THREE.FogExp2(0x0a0e16, 0.00020);
+scene.background = new THREE.Color(0xcfe2f2);
+scene.fog = new THREE.FogExp2(0xcfe2f2, 0.00012);
+
+/* ---------- градиентное небо (стиль BattleBit: чистое яркое небо) ---------- */
+const SKYDOME = (function () {
+  const geo = new THREE.SphereGeometry(8000, 24, 16);
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: {
+      top: { value: new THREE.Color(0x2a7be0) },
+      bottom: { value: new THREE.Color(0xcfe6fb) },
+      offset: { value: 240.0 },
+      exponent: { value: 0.72 }
+    },
+    vertexShader: 'varying vec3 vW; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; uniform float offset; uniform float exponent; varying vec3 vW; void main(){ float h = normalize(vW + vec3(0.0, offset, 0.0)).y; float t = pow(max(h, 0.0), exponent); gl_FragColor = vec4(mix(bottom, top, t), 1.0); }'
+  });
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  scene.add(mesh);
+  return mesh;
+})();
+function setSky(topHex, botHex) {
+  SKYDOME.material.uniforms.top.value.setHex(topHex);
+  SKYDOME.material.uniforms.bottom.value.setHex(botHex);
+}
 
 const camera = new THREE.PerspectiveCamera(78, 1, 3, 9000);
 camera.rotation.order = 'YXZ';
@@ -770,6 +796,16 @@ function cvTex(size, draw, rx, ry) {
   c.width = c.height = size;
   const g = c.getContext('2d');
   draw(g, size);
+  /* BattleBit: светлые чистые поверхности, мягкая детализация вместо грязных теней */
+  try {
+    const im = g.getImageData(0, 0, size, size), dd = im.data;
+    for (let i = 0; i < dd.length; i += 4) {
+      dd[i]     = Math.min(255, dd[i]     * 0.60 + 96);
+      dd[i + 1] = Math.min(255, dd[i + 1] * 0.60 + 96);
+      dd[i + 2] = Math.min(255, dd[i + 2] * 0.60 + 98);
+    }
+    g.putImageData(im, 0, 0);
+  } catch (e) { /* ignore */ }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx || 1, ry || 1);
@@ -780,7 +816,7 @@ function cvTex(size, draw, rx, ry) {
 function grain(g, size, amt) {
   const img = g.getImageData(0, 0, size, size), d = img.data;
   for (let i = 0; i < d.length; i += 4) {
-    const n = (Math.random() - 0.5) * amt;
+    const n = (Math.random() - 0.5) * amt * 0.4;
     d[i] = clamp(d[i] + n, 0, 255);
     d[i + 1] = clamp(d[i + 1] + n, 0, 255);
     d[i + 2] = clamp(d[i + 2] + n, 0, 255);
@@ -912,7 +948,9 @@ function mat(texName, color, rough, metal, rx, ry) {
   const opts = {
     color: color === undefined ? 0xffffff : color,
     roughness: rough === undefined ? .92 : rough,
-    metalness: metal === undefined ? 0 : metal
+    metalness: metal === undefined ? 0 : metal,
+    flatShading: true,
+    dithering: true
   };
   if (texName) {
     const base = TEXCACHE[texName] || (TEXCACHE[texName] = TEX[texName]());
@@ -926,7 +964,7 @@ function mat(texName, color, rough, metal, rx, ry) {
   return m;
 }
 const MAT_EMIT = (color, i) => new THREE.MeshStandardMaterial({
-  color: color, emissive: color, emissiveIntensity: i || 1, roughness: .5, metalness: .2
+  color: color, emissive: color, emissiveIntensity: i || 1, roughness: .5, metalness: .2, flatShading: true
 });
 
 /* ---------- геометрия ---------- */
@@ -990,10 +1028,10 @@ function glow(color, size, opacity) {
 
 /* ---------- свет ---------- */
 const LIGHTS = {
-  hemi: new THREE.HemisphereLight(0x8ea4c8, 0x30302a, 0.82),
-  amb: new THREE.AmbientLight(0x404650, 0.85),
-  moon: new THREE.DirectionalLight(0xa8c0dc, 1.15),
-  lamp: new THREE.PointLight(0xcfd8e8, 1.05, 820, 2)
+  hemi: new THREE.HemisphereLight(0xcfe4ff, 0x8a7d5c, 0.5),
+  amb: new THREE.AmbientLight(0xbcd0e6, 0.16),
+  moon: new THREE.DirectionalLight(0xfff0c8, 2.55),
+  lamp: new THREE.PointLight(0xcfd8e8, 0.45, 820, 2)
 };
 scene.add(LIGHTS.hemi, LIGHTS.amb, LIGHTS.moon, LIGHTS.lamp);
 LIGHTS.moon.position.set(-1200, 2600, -900);
@@ -1032,40 +1070,40 @@ scene.add(WORLD);
 function propWall(p) {
   const g = new THREE.Group();
   const w = p.w * S, d = p.h * S, h = p.h3 || 320;
-  g.add(box(w, h, d, mat('brick', 0x6a5c50, .95, 0, Math.max(1, w / 220), Math.max(1, h / 220)), 0, h / 2, 0));
-  g.add(box(w + 4, 12, d + 4, mat('concrete', 0x4a463e, .95), 0, h, 0));
+  g.add(box(w, h, d, mat('brick', 0xc99a63, .95, 0, Math.max(1, w / 220), Math.max(1, h / 220)), 0, h / 2, 0));
+  g.add(box(w + 4, 12, d + 4, mat('concrete', 0xb8ad9a, .95), 0, h, 0));
   return g;
 }
 function propCrate(p) {
   const g = new THREE.Group();
   const w = p.w * S, d = p.h * S;
   const s = Math.min(w, d), n = Math.max(2, Math.round(Math.max(w, d) / s));
-  const woodM = mat('wood', 0x8a6a3e, .9);
-  const darkM = mat('wood', 0x5a4226, .92);
+  const woodM = mat('wood', 0xc98a46, .9);
+  const darkM = mat('wood', 0x9a6428, .92);
   for (let i = 0; i < n; i++) {
     const x = w > d ? -w / 2 + (i + .5) * (w / n) : 0;
     const z = w > d ? 0 : -d / 2 + (i + .5) * (d / n);
     const h = s * rand(.78, .98);
     g.add(box(s * .94, h, s * .94, i % 2 ? darkM : woodM, x, h / 2, z));
-    g.add(box(s * .98, 6, s * .98, mat('metal', 0x3a3a36, .7, .4), x, h - 3, z));
+    g.add(box(s * .98, 6, s * .98, mat('metal', 0x6a7078, .7, .4), x, h - 3, z));
   }
   return g;
 }
 function propContainer(p) {
   const g = new THREE.Group();
   const w = p.w * S, d = p.h * S, h = 250;
-  const cols = [0x8a3a2a, 0x2f5a6a, 0x5a6a3a, 0x7a6a3a, 0x6a4a7a];
+  const cols = [0xd0402e, 0x2f9ec8, 0x63a84a, 0xe0a23a, 0x8a5ac8];
   const bodyM = mat('rust', pick(cols), .85, .35);
   g.add(box(w, h, d, bodyM, 0, h / 2, 0));
   const along = w > d;
   const n = Math.max(4, Math.round((along ? w : d) / 34));
-  const ribM = mat('metal', 0x2a2a28, .7, .5);
+  const ribM = mat('metal', 0x3a4248, .7, .5);
   for (let i = 0; i < n; i++) {
     const t = (i + .5) / n;
     if (along) g.add(box(8, h * .9, d + 4, ribM, -w / 2 + t * w, h / 2, 0));
     else g.add(box(w + 4, h * .9, 8, ribM, 0, h / 2, -d / 2 + t * d));
   }
-  g.add(box(w + 8, 14, d + 8, mat('metal', 0x2a2a28, .7, .5), 0, h, 0));
+  g.add(box(w + 8, 14, d + 8, mat('metal', 0x3a4248, .7, .5), 0, h, 0));
   return g;
 }
 function propSandbag(p) {
@@ -1075,7 +1113,7 @@ function propSandbag(p) {
   const span = alongX ? w : d;
   const per = Math.max(2, Math.round(span / 42));
   const rows = 3;
-  const bagM = mat('fabric', 0x8a7a56, .98);
+  const bagM = mat('fabric', 0xcdb277, .98);
   for (let r = 0; r < rows; r++) {
     const off = r % 2 ? span / per / 2 : 0;
     for (let i = 0; i < per + (r % 2 ? 0 : 0); i++) {
@@ -1090,9 +1128,9 @@ function propSandbag(p) {
 function propBarrel(p) {
   const g = new THREE.Group();
   const r = Math.min(p.w, p.h) * S / 2;
-  g.add(cyl(r, 110, mat('metal', 0x7a4a2c, .75, .3), 0, 55, 0, 12));
-  g.add(cyl(r * 1.04, 8, mat('metal', 0x3a2a1a, .7, .4), 0, 86, 0, 12));
-  g.add(cyl(r * 1.04, 8, mat('metal', 0x3a2a1a, .7, .4), 0, 26, 0, 12));
+  g.add(cyl(r, 110, mat('metal', 0xd06a30, .75, .3), 0, 55, 0, 12));
+  g.add(cyl(r * 1.04, 8, mat('metal', 0x8a3e1e, .7, .4), 0, 86, 0, 12));
+  g.add(cyl(r * 1.04, 8, mat('metal', 0x8a3e1e, .7, .4), 0, 26, 0, 12));
   return g;
 }
 function propTruck(p) {
@@ -1100,12 +1138,12 @@ function propTruck(p) {
   const w = p.w * S, d = p.h * S;
   const along = w > d;
   const bw = along ? w : d, bd = along ? d : w;
-  const body = mat('metal', 0x3e4a3e, .75, .45);
+  const body = mat('metal', 0x6a8a4a, .75, .45);
   g.add(box(bw * .42, 92, bd, body, -bw * .29, 78, 0));
-  g.add(box(bw * .52, 150, bd * .95, mat('metal', 0x2a322a, .8, .4), bw * .24, 110, 0));
-  g.add(box(bw * .16, 58, bd * .9, mat('metal', 0x1a2226, .4, .4), -bw * .44, 116, 0));
+  g.add(box(bw * .52, 150, bd * .95, mat('metal', 0x557a3a, .8, .4), bw * .24, 110, 0));
+  g.add(box(bw * .16, 58, bd * .9, mat('metal', 0xa8d8ec, .35, .4), -bw * .44, 116, 0));
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-    const r = cyl(24, 16, mat(null, 0x141414, .95), sx * (bw / 2 - 40), 24, sz * (bd / 2 - 12), 12);
+    const r = cyl(24, 16, mat(null, 0x22252a, .95), sx * (bw / 2 - 40), 24, sz * (bd / 2 - 12), 12);
     r.rotation.x = Math.PI / 2;
     g.add(r);
   });
@@ -1114,15 +1152,15 @@ function propTruck(p) {
 function propBarrier(p) {
   const g = new THREE.Group();
   const w = p.w * S, d = p.h * S;
-  g.add(box(w, 78, d, mat('concrete', 0x8a8578, .96), 0, 39, 0));
-  g.add(box(w * .9, 20, d * 1.3, mat('concrete', 0x6a6658, .96), 0, 88, 0));
-  for (let i = 0; i < 3; i++) g.add(box(w * .2, 14, d * 1.32, mat(null, 0xd83a2a, .8), -w * .3 + i * w * .3, 88, 0));
+  g.add(box(w, 78, d, mat('concrete', 0xcdc7b6, .96), 0, 39, 0));
+  g.add(box(w * .9, 20, d * 1.3, mat('concrete', 0xb0aa9a, .96), 0, 88, 0));
+  for (let i = 0; i < 3; i++) g.add(box(w * .2, 14, d * 1.32, mat(null, 0xe8503a, .8), -w * .3 + i * w * .3, 88, 0));
   return g;
 }
 function propShelf(p) {
   const g = new THREE.Group();
   const w = p.w * S, d = p.h * S;
-  const metalM = mat('metal', 0x4a5058, .6, .55);
+  const metalM = mat('metal', 0x8a96a2, .6, .55);
   const alongX = w >= d;
   g.add(box(w, 8, d, metalM, 0, 40, 0));
   g.add(box(w, 8, d, metalM, 0, 110, 0));
@@ -1135,7 +1173,7 @@ function propShelf(p) {
     if (!alongX) g.add(box(8, 184, 8, metalM, x + w - 16, 92, z));
   }
   for (let i = 0; i < 5; i++) {
-    const c = pick([0x8a4a2a, 0x2f5a44, 0x6a5a2a, 0x54303a]);
+    const c = pick([0xd06a3a, 0x3aa86a, 0xd8b040, 0xb04070]);
     g.add(box(rand(24, 40), rand(24, 40), rand(18, 28), mat('wood', c, .9),
       rand(-w / 2 + 26, w / 2 - 26), 60 + (i % 3) * 70, rand(-d / 5, d / 5)));
   }
@@ -1143,8 +1181,8 @@ function propShelf(p) {
 }
 function propLamp(p) {
   const g = new THREE.Group();
-  g.add(cyl(6, 520, mat('metal', 0x3a3e42, .7, .5), 0, 260, 0, 8));
-  g.add(box(70, 10, 18, mat('metal', 0x3a3e42, .7, .5), 30, 512, 0));
+  g.add(cyl(6, 520, mat('metal', 0x5a626a, .7, .5), 0, 260, 0, 8));
+  g.add(box(70, 10, 18, mat('metal', 0x5a626a, .7, .5), 30, 512, 0));
   const head = box(36, 12, 24, MAT_EMIT(0xffd9a0, 1.7), 56, 505, 0);
   g.add(head);
   const s = glow(0xffcf90, 110, .5); s.position.set(56, 500, 0); g.add(s);
@@ -1177,6 +1215,7 @@ function buildMap() {
   /* небо, туман, свет */
   scene.background = new THREE.Color(th.bg);
   scene.fog = new THREE.FogExp2(th.fog, th.fogD);
+  if (th.sky) setSky(th.sky[0], th.sky[1]);
   LIGHTS.hemi.color.setHex(th.hemi[0]);
   LIGHTS.hemi.groundColor.setHex(th.hemi[1]);
   LIGHTS.hemi.intensity = th.hemi[2];
@@ -1194,7 +1233,7 @@ function buildMap() {
 
   /* периметр */
   const WALLT = 30, bH = 620;
-  const borderMat = mat('brick', 0x5a4c40, .95, 0, 6, 2);
+  const borderMat = mat('concrete', 0x9aa0a6, .95, 0, 6, 2);
   const border = [
     { x: 0, y: 0, w: MAPW, h: WALLT },
     { x: 0, y: MAPH - WALLT, w: MAPW, h: WALLT },
@@ -1241,9 +1280,9 @@ function pickupMesh(type) {
   const g = new THREE.Group();
   const m = mat(null, cfg.col, .4, .55);
   if (type === 'medkit') {
-    g.add(box(26, 18, 20, mat(null, 0xd8d8d0, .6), 0, 14, 0));
-    g.add(box(6, 12, 20.5, mat(null, 0xd83a2a, .5), 0, 14, 0));
-    g.add(box(18, 6, 20.5, mat(null, 0xd83a2a, .5), 0, 14, 0));
+    g.add(box(26, 18, 20, mat(null, 0xe6e6dc, .6), 0, 14, 0));
+    g.add(box(6, 12, 20.5, mat(null, 0xe0453a, .5), 0, 14, 0));
+    g.add(box(18, 6, 20.5, mat(null, 0xe0453a, .5), 0, 14, 0));
   } else if (type === 'ammo') {
     g.add(box(22, 14, 16, m, 0, 14, 0));
     g.add(box(16, 4, 10, mat(null, 0x3a2a18, .8), 0, 23, 0));
@@ -1397,10 +1436,10 @@ function buildViewGun(kind) {
   if (!anyWeapon() || !kind) return;
   kind = (WEAPONS[kind] && WEAPONS[kind].view) || kind;
   const g = new THREE.Group();
-  const dark = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0x6a7078, roughness: .5, metalness: .5 });
-  const steel = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0xa6aeb6, roughness: .3, metalness: .8 });
-  const wood = new THREE.MeshStandardMaterial({ map: TEXCACHE.wood || (TEXCACHE.wood = TEX.wood()), color: 0x9a6636, roughness: .75, metalness: .05 });
-  const glove = new THREE.MeshStandardMaterial({ map: TEXCACHE.fabric || (TEXCACHE.fabric = TEX.fabric()), color: 0x2a2620, roughness: .98, metalness: 0 });
+  const dark = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0x5a626a, roughness: .5, metalness: .45, flatShading: true });
+  const steel = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0xb8c0c8, roughness: .3, metalness: .75, flatShading: true });
+  const wood = new THREE.MeshStandardMaterial({ map: TEXCACHE.wood || (TEXCACHE.wood = TEX.wood()), color: 0xc08448, roughness: .72, metalness: .05, flatShading: true });
+  const glove = new THREE.MeshStandardMaterial({ map: TEXCACHE.fabric || (TEXCACHE.fabric = TEX.fabric()), color: 0x3a332a, roughness: .95, metalness: 0, flatShading: true });
   const rp = (m, axis) => m.rotateX(axis === undefined ? Math.PI / 2 : axis);
 
   if (kind === 'pistol') {
@@ -2049,67 +2088,60 @@ const MATCH = {
 
 /* ---------- модель бойца ---------- */
 const TEAM_LOOK = {
-  ussr: { body: 0x7a3a2a, head: 0x8a6a4a, accent: 0x2a1a14, eye: 0xff6a3a },
-  axis: { body: 0x3a4e68, head: 0x8a8070, accent: 0x141c24, eye: 0x6ae0ff }
+  ussr: { body: 0xc0392b, head: 0xe0b48a, accent: 0x7a2a1e, eye: 0xff8a4a },
+  axis: { body: 0x2f6fae, head: 0xe0c49a, accent: 0x1e3f66, eye: 0x5ad0ff }
 };
 
 function botMesh(b) {
   const look = TEAM_LOOK[b.team] || TEAM_LOOK.ussr;
   const g = new THREE.Group();
-  const bodyM = mat('fabric', look.body, .9);
-  const headM = mat(null, look.head, .85);
-  const accM = mat('metal', look.accent, .7, .4);
+  /* BattleBit-стиль: чанковые блочные бойцы, яркие цвета команды */
+  const bodyM = mat('fabric', look.body, .85);
+  const headM = mat(null, look.head, .8);
+  const accM = mat('metal', look.accent, .7, .25);
   const k = 100;                        /* метры → см */
-  const m = v => v * k;
-  const sc = b.cls === 'mg' ? 1.1 : 1;
+  const sc = b.cls === 'mg' ? 1.12 : 1;
   const kk = k * sc;
   const mm = v => v * kk;
   const w = WEAPONS[b.weapon] || WEAPONS.stg44;
   const view = w.view || 'rifle';
 
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(mm(.42), mm(.34), mm(1.0), 8), bodyM);
-  torso.position.y = mm(1.05);
-  torso.castShadow = true;
+  /* торс — блок-бронежилет */
+  const torso = box(mm(.72), mm(.66), mm(.42), bodyM, 0, mm(1.28), 0);
   g.add(torso);
+  g.add(box(mm(.46), mm(.34), mm(.46), accM, 0, mm(1.3), mm(.01)));   /* бронеплита */
+  g.add(box(mm(.72), mm(.16), mm(.44), accM, 0, mm(.99), 0));         /* ремень */
 
-  const hips = new THREE.Mesh(new THREE.BoxGeometry(mm(.66), mm(.42), mm(.4)), accM);
-  hips.position.y = mm(.52);
-  hips.castShadow = true;
-  g.add(hips);
+  /* таз */
+  g.add(box(mm(.6), mm(.28), mm(.4), accM, 0, mm(.86), 0));
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(mm(.24), 10, 8), headM);
-  head.position.y = mm(1.72);
-  head.castShadow = true;
+  /* голова — блок */
+  const head = box(mm(.38), mm(.4), mm(.4), headM, 0, mm(1.68), 0);
   g.add(head);
+  /* шлем — чанковый купол с козырьком */
+  g.add(box(mm(.48), mm(.22), mm(.48), accM, 0, mm(1.86), 0));
+  g.add(box(mm(.52), mm(.08), mm(.52), accM, 0, mm(1.76), mm(-.02)));
 
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(mm(.27), 10, 6, 0, Math.PI * 2, 0, Math.PI * .6), accM);
-  helmet.position.y = mm(1.76);
-  g.add(helmet);
-
-  const eye = glow(look.eye, mm(.32), .9);
-  eye.position.set(0, mm(1.74), mm(-.2));
+  /* светящийся визор цвета команды */
+  const eye = glow(look.eye, mm(.28), .95);
+  eye.position.set(0, mm(1.7), mm(-.22));
   g.add(eye);
 
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(mm(.24), mm(1.0), mm(.26)), accM);
-  legL.position.set(mm(-.2), mm(.5), 0);
-  legL.castShadow = true;
-  const legR = legL.clone();
-  legR.position.x = mm(.2);
+  /* ноги */
+  const legL = box(mm(.26), mm(.88), mm(.3), accM, mm(-.17), mm(.44), 0);
+  const legR = box(mm(.26), mm(.88), mm(.3), accM, mm(.17), mm(.44), 0);
   g.add(legL, legR);
 
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(mm(.18), mm(.8), mm(.2)), bodyM);
-  armL.position.set(mm(-.5), mm(1.1), 0);
-  const armR = armL.clone();
-  armR.position.x = mm(.5);
-  g.add(armL, armR);
+  /* руки */
+  g.add(box(mm(.2), mm(.6), mm(.24), bodyM, mm(-.47), mm(1.28), 0));
+  g.add(box(mm(.2), mm(.6), mm(.24), bodyM, mm(.47), mm(1.28), 0));
 
-  const gunLen = view === 'sniper' ? 1.3 : (view === 'smg' ? .8 : 1.0);
-  const gun = new THREE.Mesh(new THREE.BoxGeometry(mm(.14), mm(.14), mm(gunLen)), mat('metal', 0x22262a, .6, .6));
-  gun.position.set(mm(.26), mm(1.1), mm(-.5));
+  /* оружие в руках */
+  const gunLen = view === 'sniper' ? 1.35 : (view === 'smg' ? .82 : (view === 'lmg' ? 1.15 : 1.0));
+  const gun = box(mm(.14), mm(.14), mm(gunLen), mat('metal', 0x24282c, .55, .55), mm(.2), mm(1.24), mm(-.46 - gunLen * .22));
   g.add(gun);
-  if (view === 'lmg') {
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(mm(.24), mm(.3), mm(.24)), mat('metal', 0x3a3e42, .6, .5))).position.set(mm(.26), mm(.92), mm(-.42));
-  }
+  if (view === 'lmg') g.add(box(mm(.22), mm(.28), mm(.24), mat('metal', 0x33383c, .6, .5), mm(.2), mm(1.05), mm(-.38)));
+  if (view === 'sniper') g.add(box(mm(.08), mm(.08), mm(.26), mat('metal', 0x2a2e32, .5, .5), mm(.2), mm(1.34), mm(-.46 - gunLen * .95)));
 
   g.userData.legL = legL;
   g.userData.legR = legR;
