@@ -1264,7 +1264,7 @@ const STATS = { shots: 0, hits: 0, kills: 0, deaths: 0 };
 const PLAYER = {
   x: 500, y: 340, yaw: -Math.PI / 2, pitch: 0,
   hp: 100, maxhp: 100,
-  weapon: 'pistol', fireCd: 0, reloading: 0, reloadDur: 0,
+  weapon: '', fireCd: 0, reloading: 0, reloadDur: 0,
   invuln: 0, bob: 0, bobT: 0, recoil: 0, kick: 0,
   respawnT: 0, abilityCd: 0, lastHitBy: null, sprint: false,
   strafeLean: 0, steps: 0,
@@ -1563,7 +1563,8 @@ function anyWeapon() {
   return false;
 }
 function weaponSlotsList() {
-  const list = (MATCH.arsenal || []).slice();
+  const list = [];
+  for (const k of (MATCH.arsenal || [])) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned && list.indexOf(k) < 0) list.push(k);
   for (const k of WEAPON_IDS) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned && list.indexOf(k) < 0) list.push(k);
   return list;
 }
@@ -1721,7 +1722,7 @@ function takePickup(p) {
   let any = false;
   for (const k of WEAPON_ORDER) {
     if (PLAYER.weapons[k].owned) {
-      PLAYER.weapons[k].reserve += k === 'pistol' ? amt : amt;
+      PLAYER.weapons[k].reserve += amt;
       any = true;
     }
   }
@@ -2141,7 +2142,7 @@ function teamSpawnPoint(team) {
 
 function spawnBot(b) {
   const cls = CLASSES[b.cls] || CLASSES.assault;
-  const w = WEAPONS[b.weapon] || WEAPONS.rifle;
+  const w = WEAPONS[b.weapon] || WEAPONS.stg44;
   const at = teamSpawnPoint(b.team);
   const mesh = botMesh(b);
   mesh.position.set(wx(at.x), 0, wz(at.y));
@@ -2151,7 +2152,7 @@ function spawnBot(b) {
     name: b.name, x: at.x, y: at.y, r: 13 * (b.cls === 'mg' ? 1.08 : 1),
     hp: cls.hp, maxhp: cls.hp,
     speed: BOT_SPEED[b.cls] || 118,
-    fireT: rand(.6, 1.8), cd: BOT_FIRE[b.weapon] || .6,
+    fireT: rand(.6, 1.8), cd: BOT_FIRE[(w.view || 'rifle')] || .6,
     walk: rand(0, 6), yaw: rand(0, 6.28), dead: false, deadT: 0,
     mesh: mesh, hitT: 0, strafe: Math.random() < .5 ? 1 : -1, strafeT: rand(1, 3),
     stuck: 0, muzzleT: 0
@@ -2189,7 +2190,7 @@ function botPickTarget(e) {
 }
 
 function botShoot(e, tgt) {
-  const w = WEAPONS[e.weapon] || WEAPONS.rifle;
+  const w = WEAPONS[e.weapon] || WEAPONS.stg44;
   const dx = tgt.x - e.x, dy = tgt.y - e.y, d = Math.hypot(dx, dy) || 1;
   const spread = 0.045 + d / 5000;
   const yaw = Math.atan2(dy, dx) + rand(-spread, spread);
@@ -2255,7 +2256,7 @@ function hurtBot(o, dmg, src, dirX, dirY) {
 }
 
 function dropWeapon(o) {
-  if (!o.weapon || o.weapon === 'pistol') return;
+  if (!o.weapon || !WEAPONS[o.weapon] || WEAPONS[o.weapon].view === 'pistol') return;
   if (PICKUPS.length > 46) return;
   addPickup(o.weapon, o.x + rand(-8, 8), o.y + rand(-8, 8));
 }
@@ -2277,7 +2278,7 @@ function updateBots(dt) {
     e.muzzleT = Math.max(0, (e.muzzleT || 0) - dt);
     const tgt = botPickTarget(e);
     const d = tgt.d;
-    const ideal = BOT_RANGE[e.weapon] || 300;
+    const ideal = BOT_RANGE[(WEAPONS[e.weapon] || {}).view] || 300;
     const canSee = d < 1100 && !tgt.none && losClear(e.x, e.y, tgt.x, tgt.y);
     const aim = Math.atan2(tgt.y - e.y, tgt.x - e.x);
     e.yaw += angDiff(e.yaw, aim) * Math.min(1, dt * 7);
@@ -2498,6 +2499,7 @@ function deploy() {
   hideScreens();
   els.hud.classList.remove('hidden');
   els.lockNote.classList.toggle('hidden', MOUSE.locked);
+  buildWeaponSlots();
   updateHud();
   toast('Бой! Раунд ' + MATCH.round + ' из ' + MATCH.rounds, 1800);
 }
@@ -2693,8 +2695,7 @@ function fmtTime(s) {
 }
 function buildWeaponSlots() {
   if (!HU.weaponSlots) return;
-  const list = (MATCH.arsenal || []).slice();
-  for (const k of WEAPON_IDS) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned && list.indexOf(k) < 0) list.push(k);
+  const list = weaponSlotsList();
   HU.weaponSlots.innerHTML = list.map((k, i) =>
     '<span data-w="' + k + '"><kbd>' + (i + 1) + '</kbd>' + (WEAPONS[k] ? WEAPONS[k].short : '') + '</span>').join('');
 }
@@ -2752,7 +2753,7 @@ function renderTeamSelect() {
   if (grid) {
     grid.innerHTML = CLASS_ORDER.map(id => {
       const c = CLASSES[id];
-      const w = WEAPONS[c.weapon];
+      const w = WEAPONS[(DEFAULT_PRIMARY[t] || DEFAULT_PRIMARY.ussr)[id]] || WEAPONS.pm;
       return '<button class="class-card' + (id === MATCH.cls ? ' sel' : '') + '" data-cls="' + id + '">' +
         '<span class="cc-kicker">' + w.role + ' · ' + c.hp + ' HP</span>' +
         '<span class="cc-name">' + c.name + '</span>' +
@@ -2815,6 +2816,7 @@ function buyWeapon(id) {
   PLAYER.weapon = id;
   PLAYER.reloading = 0;
   buildViewGun(id);
+  buildWeaponSlots();
   grantIfBroke();
   sfx.pick();
   renderBuy();
@@ -3000,6 +3002,8 @@ window.__DBG = {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
+
+})();
 
 </script>
 </body>
