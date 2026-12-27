@@ -67,7 +67,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
 .menu-aside { position: absolute; left: 28px; bottom: 22px; display: flex; flex-direction: column; gap: 4px; font-family: var(--cond); font-size: 11px; letter-spacing: .14em; color: rgba(255, 255, 255, .32); }
 
 /* ---------------- team & class select ---------------- */
-.team-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 18px; }
+.team-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 14px; }
 .team-btn {
   display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left;
   padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line);
@@ -81,6 +81,17 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
 .tb-title { font-family: var(--cond); font-size: 22px; letter-spacing: .04em; }
 .tb-sub { font-size: 12px; color: var(--dim); }
 .set-kicker { font-family: var(--cond); font-size: 12px; letter-spacing: .14em; color: var(--gold); margin: 4px 0 10px; }
+.map-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.map-btn {
+  display: flex; flex-direction: row; align-items: baseline; gap: 10px; text-align: left;
+  padding: 9px 13px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .035); color: var(--txt); cursor: pointer; flex-wrap: wrap;
+  transition: border-color .15s, background .15s;
+}
+.map-btn:hover { background: rgba(255, 255, 255, .07); }
+.map-btn.sel { border-color: var(--gold); background: rgba(232, 192, 112, .1); }
+.mb-name { font-family: var(--cond); font-size: 17px; letter-spacing: .05em; }
+.mb-sub { font-size: 11.5px; color: var(--dim); }
 .class-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .class-card {
   display: flex; flex-direction: column; gap: 4px; text-align: left; cursor: pointer;
@@ -297,7 +308,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
     </div>
     <div class="menu-aside">
       <span>РЕЖИМ · КОМАНДНЫЙ БОЙ</span>
-      <span>КАРТА · ПЕРЕУЛОК И СКЛАД</span>
+      <span id="menuMapName">КАРТА · ПЕРЕУЛОК И СКЛАД</span>
       <span>5 РАУНДОВ · 500 ОЧКОВ</span>
     </div>
   </div>
@@ -311,14 +322,17 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
         <button id="team_ussr" class="team-btn ussr sel" type="button" data-team="ussr">
           <span class="tb-kicker">КОМАНДА · СССР</span>
           <span class="tb-title">СОВЕТСКИЙ СОЮЗ</span>
-          <span class="tb-sub">Спавн в переулке · красные</span>
+          <span class="tb-sub" id="teamUssrNote">Спавн в переулке · красные</span>
         </button>
         <button id="team_axis" class="team-btn axis" type="button" data-team="axis">
           <span class="tb-kicker">КОМАНДА · ОСЬ</span>
           <span class="tb-title">СТРАНЫ ОСИ</span>
-          <span class="tb-sub">Спавн во дворе · синие</span>
+          <span class="tb-sub" id="teamAxisNote">Спавн во дворе · синие</span>
         </button>
       </div>
+
+      <p class="set-kicker">КАРТА</p>
+      <div id="mapPick" class="map-pick"></div>
 
       <p class="set-kicker">КЛАСС</p>
       <div id="classGrid" class="class-grid"></div>
@@ -605,95 +619,263 @@ const BOT_NAMES = [
   'Барс', 'Клещ', 'Топор', 'Седой', 'Вьюн', 'Рог', 'Кремень', 'Кувалда', 'Лис'
 ];
 
-/* ---- карта: 1000 x 680, S = 3 см на единицу ---- */
-const MAP_DEF = {
-  theme: {
-    bg: 0xc9e0f4, fog: 0xc9e0f4, fogD: 0.00012,
-    sky: [0x2a7be0, 0xcfe6fb],
-    hemi: [0xcfe4ff, 0x8a7d5c, 0.5], amb: 0xbcd0e6, ambI: 0.16, moonI: 2.55,
-    floor: ['asphalt', 0x8f9296],
-    lamps: [
-      [0xffe6b0, 0.5, 620, 86, 400, 200],
-      [0xffe6b0, 0.45, 620, 86, 400, 470],
-      [0xfff0c8, 0.55, 680, 500, 430, 330],
-      [0xffe6b0, 0.5, 640, 880, 430, 340],
-      [0xbfe4ff, 0.4, 520, 500, 380, 80]
+/* ============================================================
+   КАРТЫ: 1000 x 680 единиц, S = 3 см на единицу.
+   MAPS[key] — описание карты; MAP_DEF — выбранная карта (её поля
+   копируются в один объект, чтобы ссылки на MAP_DEF оставались живыми).
+   ============================================================ */
+const MAPS = {
+  /* ---------- карта 1: переулок и склад ---------- */
+  yard: {
+    key: 'yard',
+    name: 'ПЕРЕУЛОК И СКЛАД',
+    brief: 'Узкий переулок, большой склад и двор',
+    ussrNote: 'Спавн в переулке · красные',
+    axisNote: 'Спавн во дворе · синие',
+    ussrYaw: 0, axisYaw: Math.PI,
+    view: { x: 500, y: 340, r: 300, h: 290, ty: 110 },
+    theme: {
+      bg: 0xc9e0f4, fog: 0xc9e0f4, fogD: 0.00012,
+      sky: [0x2a7be0, 0xcfe6fb],
+      hemi: [0xcfe4ff, 0x8a7d5c, 0.5], amb: 0xbcd0e6, ambI: 0.16, moonI: 2.55,
+      floor: ['asphalt', 0x8f9296],
+      lamps: [
+        [0xffe6b0, 0.5, 620, 86, 400, 200],
+        [0xffe6b0, 0.45, 620, 86, 400, 470],
+        [0xfff0c8, 0.55, 680, 500, 430, 330],
+        [0xffe6b0, 0.5, 640, 880, 430, 340],
+        [0xbfe4ff, 0.4, 520, 500, 380, 80]
+      ]
+    },
+    props: [
+      /* --- переулок СССР (левый край) --- */
+      { type: 'wall', x: 200, y: 168, w: 26, h: 150, h3: 320 },
+      { type: 'wall', x: 200, y: 360, w: 26, h: 152, h3: 320 },
+      { type: 'barrel', x: 60, y: 226, w: 34, h: 34 },
+      { type: 'crate', x: 120, y: 396, w: 46, h: 46 },
+      { type: 'barrel', x: 150, y: 520, w: 34, h: 34 },
+
+      /* --- склад (центр) --- */
+      { type: 'wall', x: 300, y: 140, w: 22, h: 150, h3: 360 },
+      { type: 'wall', x: 300, y: 392, w: 22, h: 148, h3: 360 },
+      { type: 'wall', x: 678, y: 140, w: 22, h: 150, h3: 360 },
+      { type: 'wall', x: 678, y: 392, w: 22, h: 148, h3: 360 },
+      { type: 'wall', x: 300, y: 140, w: 150, h: 22, h3: 360 },
+      { type: 'wall', x: 550, y: 140, w: 150, h: 22, h3: 360 },
+      { type: 'wall', x: 300, y: 518, w: 150, h: 22, h3: 360 },
+      { type: 'wall', x: 550, y: 518, w: 150, h: 22, h3: 360 },
+      { type: 'container', x: 356, y: 202, w: 122, h: 56 },
+      { type: 'container', x: 540, y: 420, w: 122, h: 56 },
+      { type: 'shelf', x: 338, y: 330, w: 20, h: 120 },
+      { type: 'crate', x: 598, y: 178, w: 54, h: 54 },
+      { type: 'crate', x: 450, y: 300, w: 48, h: 48 },
+      { type: 'barrel', x: 630, y: 470, w: 34, h: 34 },
+
+      /* --- двор перед складом (между переулком и складом) --- */
+      { type: 'sandbag', x: 238, y: 246, w: 36, h: 92 },
+      { type: 'crate', x: 248, y: 460, w: 46, h: 46 },
+      { type: 'barrel', x: 246, y: 600, w: 34, h: 34 },
+
+      /* --- верхний и нижний проходы --- */
+      { type: 'crate', x: 476, y: 58, w: 50, h: 50 },
+      { type: 'barrel', x: 372, y: 66, w: 34, h: 34 },
+      { type: 'container', x: 416, y: 578, w: 112, h: 52 },
+      { type: 'crate', x: 600, y: 592, w: 46, h: 46 },
+
+      /* --- двор ОСИ (правый край) --- */
+      { type: 'sandbag', x: 758, y: 196, w: 38, h: 112 },
+      { type: 'sandbag', x: 758, y: 414, w: 38, h: 112 },
+      { type: 'truck', x: 818, y: 300, w: 72, h: 130 },
+      { type: 'crate', x: 900, y: 78, w: 50, h: 50 },
+      { type: 'crate', x: 900, y: 556, w: 50, h: 50 },
+      { type: 'barrier', x: 812, y: 486, w: 104, h: 26 },
+      { type: 'lamp', x: 86, y: 200, w: 12, h: 12 },
+      { type: 'lamp', x: 500, y: 330, w: 12, h: 12 },
+      { type: 'lamp', x: 880, y: 340, w: 12, h: 12 }
+    ],
+    /* спавн СССР — в переулке (левый край) */
+    ussrSpawns: [
+      { x: 92, y: 92 }, { x: 92, y: 300 }, { x: 92, y: 470 },
+      { x: 132, y: 600 }, { x: 132, y: 48 }
+    ],
+    /* спавн ОСИ — во дворе справа */
+    axisSpawns: [
+      { x: 940, y: 200 }, { x: 940, y: 340 }, { x: 940, y: 470 },
+      { x: 846, y: 616 }, { x: 846, y: 56 }
+    ],
+    /* склад: оружие и припасы на карте */
+    loot: [
+      { type: 'ppsh41', x: 520, y: 220 },
+      { type: 'stg44', x: 400, y: 300 },
+      { type: 'tozb', x: 520, y: 380 },
+      { type: 'mp40', x: 590, y: 300 },
+      { type: 'mosin', x: 640, y: 300 },
+      { type: 'mauser98', x: 560, y: 300 },
+      { type: 'mosin_scoped', x: 480, y: 260 },
+      { type: 'svd', x: 610, y: 220 },
+      { type: 'fg42', x: 610, y: 370 },
+      { type: 'ammo', x: 360, y: 480, amount: 40 },
+      { type: 'medkit', x: 648, y: 250 },
+      { type: 'ammo', x: 250, y: 330, amount: 30 },
+      { type: 'medkit', x: 476, y: 86 },
+      { type: 'ammo', x: 560, y: 604, amount: 30 }
     ]
   },
-  props: [
-    /* --- переулок СССР (левый край) --- */
-    { type: 'wall', x: 200, y: 168, w: 26, h: 150, h3: 320 },
-    { type: 'wall', x: 200, y: 360, w: 26, h: 152, h3: 320 },
-    { type: 'barrel', x: 60, y: 226, w: 34, h: 34 },
-    { type: 'crate', x: 120, y: 396, w: 46, h: 46 },
-    { type: 'barrel', x: 150, y: 520, w: 34, h: 34 },
 
-    /* --- склад (центр) --- */
-    { type: 'wall', x: 300, y: 140, w: 22, h: 150, h3: 360 },
-    { type: 'wall', x: 300, y: 392, w: 22, h: 148, h3: 360 },
-    { type: 'wall', x: 678, y: 140, w: 22, h: 150, h3: 360 },
-    { type: 'wall', x: 678, y: 392, w: 22, h: 148, h3: 360 },
-    { type: 'wall', x: 300, y: 140, w: 150, h: 22, h3: 360 },
-    { type: 'wall', x: 550, y: 140, w: 150, h: 22, h3: 360 },
-    { type: 'wall', x: 300, y: 518, w: 150, h: 22, h3: 360 },
-    { type: 'wall', x: 550, y: 518, w: 150, h: 22, h3: 360 },
-    { type: 'container', x: 356, y: 202, w: 122, h: 56 },
-    { type: 'container', x: 540, y: 420, w: 122, h: 56 },
-    { type: 'shelf', x: 338, y: 330, w: 20, h: 120 },
-    { type: 'crate', x: 598, y: 178, w: 54, h: 54 },
-    { type: 'crate', x: 450, y: 300, w: 48, h: 48 },
-    { type: 'barrel', x: 630, y: 470, w: 34, h: 34 },
+  /* ---------- карта 2: ПРИГОРОД ---------- */
+  suburb: {
+    key: 'suburb',
+    name: 'ПРИГОРОД',
+    brief: 'Склад, малая церковь и дома',
+    ussrNote: 'Спавн у склада · красные',
+    axisNote: 'Спавн у малой церкви · синие',
+    ussrYaw: 0, axisYaw: Math.PI,
+    view: { x: 500, y: 340, r: 1050, h: 1450, ty: 110 },
+    theme: {
+      bg: 0xd3e4ee, fog: 0xd3e4ee, fogD: 0.00011,
+      sky: [0x3f86d6, 0xe4eee6],
+      hemi: [0xd6e6fb, 0x7e7a58, 0.52], amb: 0xc4ccc6, ambI: 0.18,
+      moonI: 2.35, moonC: 0xfff0d2,
+      floor: ['grass', 0xb9d69b],
+      outer: ['grass', 0x9db884],
+      lamps: [
+        /* склад внутри */
+        [0xffdca0, 0.85, 520, 180, 320, 260],
+        [0xffdca0, 0.85, 520, 320, 320, 300],
+        /* церковь внутри */
+        [0xffcf86, 0.85, 470, 700, 235, 250],
+        [0xffc670, 0.75, 420, 700, 215, 120],
+        /* улица */
+        [0xffe6b0, 0.52, 620, 434, 470, 330],
+        [0xffe6b0, 0.52, 620, 539, 470, 470],
+        [0xfff0c8, 0.55, 640, 771, 470, 458]
+      ]
+    },
+    props: [
+      /* --- дороги и тропинки (декали, без коллизии) --- */
+      { type: 'road', x: 390, y: 300, w: 60, h: 110, tex: 'asphalt' },
+      { type: 'road', x: 390, y: 376, w: 580, h: 80, tex: 'asphalt' },
+      { type: 'road', x: 666, y: 360, w: 64, h: 16, tex: 'asphalt' },
+      { type: 'road', x: 150, y: 70, w: 60, h: 60, tex: 'dirt' },
+      { type: 'road', x: 280, y: 410, w: 60, h: 60, tex: 'dirt' },
+      { type: 'road', x: 30, y: 34, w: 560, h: 76, tex: 'dirt' },
 
-    /* --- двор перед складом (между переулком и складом) --- */
-    { type: 'sandbag', x: 238, y: 246, w: 36, h: 92 },
-    { type: 'crate', x: 248, y: 460, w: 46, h: 46 },
-    { type: 'barrel', x: 246, y: 600, w: 34, h: 34 },
+      /* --- склад: что внутри --- */
+      { type: 'container', x: 210, y: 166, w: 112, h: 44 },
+      { type: 'crate', x: 330, y: 158, w: 36, h: 36 },
+      { type: 'crate', x: 246, y: 246, w: 46, h: 46 },
+      { type: 'shelf', x: 124, y: 244, w: 20, h: 124 },
+      { type: 'barrel', x: 320, y: 250, w: 34, h: 34 },
+      { type: 'crate', x: 160, y: 240, w: 40, h: 40 },
+      { type: 'barrel', x: 126, y: 190, w: 34, h: 34 },
 
-    /* --- верхний и нижний проходы --- */
-    { type: 'crate', x: 476, y: 58, w: 50, h: 50 },
-    { type: 'barrel', x: 372, y: 66, w: 34, h: 34 },
-    { type: 'container', x: 416, y: 578, w: 112, h: 52 },
-    { type: 'crate', x: 600, y: 592, w: 46, h: 46 },
+      /* --- площадь перед складом и у колодца --- */
+      { type: 'crate', x: 474, y: 168, w: 46, h: 46 },
+      { type: 'well', x: 484, y: 252, w: 46, h: 46 },
+      { type: 'sandbag', x: 424, y: 200, w: 36, h: 100 },
+      { type: 'barrel', x: 466, y: 326, w: 34, h: 34 },
+      { type: 'barrier', x: 470, y: 424, w: 92, h: 26 },
+      { type: 'bench', x: 545, y: 300, w: 22, h: 60 },
 
-    /* --- двор ОСИ (правый край) --- */
-    { type: 'sandbag', x: 758, y: 196, w: 38, h: 112 },
-    { type: 'sandbag', x: 758, y: 414, w: 38, h: 112 },
-    { type: 'truck', x: 818, y: 300, w: 72, h: 130 },
-    { type: 'crate', x: 900, y: 78, w: 50, h: 50 },
-    { type: 'crate', x: 900, y: 556, w: 50, h: 50 },
-    { type: 'barrier', x: 812, y: 486, w: 104, h: 26 },
-    { type: 'lamp', x: 86, y: 200, w: 12, h: 12 },
-    { type: 'lamp', x: 500, y: 330, w: 12, h: 12 },
-    { type: 'lamp', x: 880, y: 340, w: 12, h: 12 }
-  ],
-  /* спавн СССР — в переулке (левый край) */
-  ussrSpawns: [
-    { x: 92, y: 92 }, { x: 92, y: 300 }, { x: 92, y: 470 },
-    { x: 132, y: 600 }, { x: 132, y: 48 }
-  ],
-  /* спавн ОСИ — во дворе справа */
-  axisSpawns: [
-    { x: 940, y: 200 }, { x: 940, y: 340 }, { x: 940, y: 470 },
-    { x: 846, y: 616 }, { x: 846, y: 56 }
-  ],
-  /* склад: оружие и припасы на карте */
-  loot: [
-    { type: 'ppsh41', x: 520, y: 220 },
-    { type: 'stg44', x: 400, y: 300 },
-    { type: 'tozb', x: 520, y: 380 },
-    { type: 'mp40', x: 590, y: 300 },
-    { type: 'mosin', x: 640, y: 300 },
-    { type: 'mauser98', x: 560, y: 300 },
-    { type: 'mosin_scoped', x: 480, y: 260 },
-    { type: 'svd', x: 610, y: 220 },
-    { type: 'fg42', x: 610, y: 370 },
-    { type: 'ammo', x: 360, y: 480, amount: 40 },
-    { type: 'medkit', x: 648, y: 250 },
-    { type: 'ammo', x: 250, y: 330, amount: 30 },
-    { type: 'medkit', x: 476, y: 86 },
-    { type: 'ammo', x: 560, y: 604, amount: 30 }
-  ]
+      /* --- двор у церкви (восток) --- */
+      { type: 'crate', x: 812, y: 190, w: 42, h: 42 },
+      { type: 'crate', x: 884, y: 236, w: 46, h: 46 },
+      { type: 'barrel', x: 930, y: 330, w: 34, h: 34 },
+      { type: 'sandbag', x: 706, y: 468, w: 92, h: 32 },
+
+      /* --- северная полоса --- */
+      { type: 'crate', x: 250, y: 56, w: 44, h: 44 },
+      { type: 'barrel', x: 96, y: 70, w: 34, h: 34 },
+      { type: 'crate', x: 370, y: 56, w: 40, h: 40 },
+
+      /* --- южное поле --- */
+      { type: 'crate', x: 300, y: 482, w: 46, h: 46 },
+      { type: 'barrel', x: 362, y: 566, w: 34, h: 34 },
+      { type: 'sandbag', x: 250, y: 474, w: 36, h: 80 },
+      { type: 'crate', x: 692, y: 522, w: 48, h: 48 },
+      { type: 'barrel', x: 752, y: 596, w: 34, h: 34 },
+
+      /* --- заборы --- */
+      { type: 'fence', x: 926, y: 486, w: 6, h: 100 },
+      { type: 'fence', x: 672, y: 520, w: 6, h: 96 },
+      { type: 'fence', x: 100, y: 620, w: 108, h: 6 },
+
+      /* --- деревья --- */
+      { type: 'tree', x: 31, y: 96, w: 18, h: 18 },
+      { type: 'tree', x: 120, y: 52, w: 18, h: 18 },
+      { type: 'tree', x: 411, y: 621, w: 18, h: 18 },
+      { type: 'tree', x: 921, y: 291, w: 18, h: 18 },
+
+      /* --- фонари --- */
+      { type: 'lamp', x: 415, y: 330, w: 12, h: 12 },
+      { type: 'lamp', x: 520, y: 470, w: 12, h: 12 },
+      { type: 'lamp', x: 752, y: 458, w: 12, h: 12 },
+
+      /* --- дома (войти нельзя) --- */
+      { type: 'house', x: 418, y: 50, w: 116, h: 110, face: 'S', tex: 'plaster', col: 0xe0cfa8, roof: 0x8a4a36 },
+      { type: 'house', x: 402, y: 492, w: 112, h: 112, face: 'N', tex: 'plaster', col: 0xc9d6bc, roof: 0x5c4a70 },
+      { type: 'house', x: 800, y: 486, w: 124, h: 112, face: 'N', tex: 'brick', col: 0xcf8a62, roof: 0x7a4a2a },
+      { type: 'house', x: 848, y: 50, w: 102, h: 100, face: 'S', tex: 'plaster', col: 0xdcc08a, roof: 0x466a68 },
+      { type: 'house', x: 566, y: 512, w: 106, h: 104, face: 'N', tex: 'plank', col: 0xb98a5a, roof: 0x6a4030 },
+      { type: 'house', x: 100, y: 522, w: 108, h: 98, face: 'N', tex: 'plaster', col: 0xcac2b2, roof: 0x7a3a30 },
+
+      /* --- склад и церковь (можно войти) --- */
+      { type: 'warehouse', x: 100, y: 130, w: 290, h: 280 },
+      { type: 'church', x: 595, y: 66, w: 210, h: 294, ap: 74, aw: 84 }
+    ],
+    /* спавн СССР — вокруг склада */
+    ussrSpawns: [
+      { x: 68, y: 180, yaw: 0 },
+      { x: 68, y: 300, yaw: 0 },
+      { x: 68, y: 430, yaw: -0.2 },
+      { x: 200, y: 74, yaw: 0.75 },
+      { x: 335, y: 72, yaw: 1.0 },
+      { x: 150, y: 470, yaw: -0.5 },
+      { x: 240, y: 592, yaw: -0.7 },
+      { x: 380, y: 480, yaw: -0.9 }
+    ],
+    /* спавн ОСИ — вокруг малой церкви */
+    axisSpawns: [
+      { x: 700, y: 404, yaw: Math.PI },
+      { x: 563, y: 96, yaw: 1.9 },
+      { x: 845, y: 300, yaw: 2.9 },
+      { x: 905, y: 400, yaw: 3.05 },
+      { x: 640, y: 402, yaw: -2.5 },
+      { x: 760, y: 402, yaw: 3.14 }
+    ],
+    /* лут: склад, церковь, площадь */
+    loot: [
+      { type: 'ppsh41', x: 200, y: 300 },
+      { type: 'stg44', x: 300, y: 310 },
+      { type: 'tozb', x: 350, y: 222 },
+      { type: 'mp40', x: 240, y: 228 },
+      { type: 'mosin', x: 344, y: 344 },
+      { type: 'mauser98', x: 292, y: 352 },
+      { type: 'svd', x: 176, y: 336 },
+      { type: 'mosin_scoped', x: 160, y: 170 },
+      { type: 'fg42', x: 300, y: 228 },
+      { type: 'ammo', x: 160, y: 300, amount: 40 },
+      { type: 'medkit', x: 334, y: 300 },
+      { type: 'ammo', x: 250, y: 360, amount: 30 },
+      { type: 'medkit', x: 700, y: 200 },
+      { type: 'ammo', x: 700, y: 300, amount: 30 },
+      { type: 'ammo', x: 520, y: 320, amount: 30 },
+      { type: 'medkit', x: 406, y: 180 }
+    ]
+  }
 };
+const MAP_ORDER = ['yard', 'suburb'];
+
+/* выбранная карта: поля копируются в один объект MAP_DEF */
+const MAP_DEF = {};
+function selectMap(key) {
+  const m = MAPS[key] || MAPS.yard;
+  for (const k in MAP_DEF) delete MAP_DEF[k];
+  for (const k in m) MAP_DEF[k] = m[k];
+  MAP_DEF.key = MAPS[key] ? key : 'yard';
+  return MAP_DEF;
+}
+selectMap('yard');
 
 </script>
 <script>
@@ -918,6 +1100,28 @@ const TEX = {
     blotch(g, s, 40, '40,34,22', .06, .18, 10, 50);
     grain(g, s, 30);
   }, 6, 6),
+  grass: () => cvTex(256, (g, s) => {
+    g.fillStyle = '#3d5c2c'; g.fillRect(0, 0, s, s);
+    blotch(g, s, 46, '28,46,20', .08, .2, 10, 60);
+    blotch(g, s, 40, '104,128,56', .04, .14, 6, 32);
+    for (let i = 0; i < 520; i++) {
+      g.strokeStyle = 'rgba(' + (70 + Math.random() * 60 | 0) + ',' + (112 + Math.random() * 60 | 0) + ',' + (48 + Math.random() * 30 | 0) + ',.55)';
+      g.lineWidth = 1;
+      const x = Math.random() * s, y = Math.random() * s;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-3, 3), y - rand(3, 9)); g.stroke();
+    }
+    grain(g, s, 22);
+  }, 8, 6),
+  gravel: () => cvTex(256, (g, s) => {
+    g.fillStyle = '#6a655a'; g.fillRect(0, 0, s, s);
+    blotch(g, s, 40, '44,42,36', .06, .2, 8, 40);
+    for (let i = 0; i < 150; i++) {
+      const x = Math.random() * s, y = Math.random() * s, r = rand(1.5, 4);
+      g.fillStyle = 'rgba(' + (150 + Math.random() * 50 | 0) + ',' + (146 + Math.random() * 44 | 0) + ',' + (132 + Math.random() * 40 | 0) + ',.55)';
+      g.fillRect(x, y, r, r);
+    }
+    grain(g, s, 28);
+  }, 8, 6),
   fabric: () => cvTex(128, (g, s) => {
     g.fillStyle = '#4a4a44'; g.fillRect(0, 0, s, s);
     for (let i = 0; i < s; i += 4) {
@@ -1195,12 +1399,14 @@ const PROP_BUILDERS = {
 };
 
 /* ---------- уровень ---------- */
-const LEVEL = { solids: [], props: [], built: false };
+const LEVEL = { solids: [], props: [], built: false, key: '' };
 
 function clearWorld() {
   while (WORLD.children.length) {
     const c = WORLD.children.pop();
-    c.traverse(o => { if (o.geometry && o.geometry !== GEO.box) o.geometry.dispose(); });
+    c.traverse(o => {
+      if (o.geometry && SHARED_GEO.indexOf(o.geometry) < 0) o.geometry.dispose();
+    });
   }
   clearLights();
   LEVEL.solids.length = 0;
@@ -1222,6 +1428,7 @@ function buildMap() {
   LIGHTS.amb.color.setHex(th.amb);
   LIGHTS.amb.intensity = th.ambI;
   LIGHTS.moon.intensity = th.moonI;
+  LIGHTS.moon.color.setHex(th.moonC === undefined ? 0xfff0c8 : th.moonC);
   LIGHTS.moon.castShadow = true;
 
   /* пол */
@@ -1230,6 +1437,16 @@ function buildMap() {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   WORLD.add(floor);
+
+  /* поле вокруг карты: сверху и с облёта не видно пустоты за периметром */
+  if (th.outer) {
+    const outerMat = mat(th.outer[0], th.outer[1], .97, 0, 30, 30);
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(18000, 18000), outerMat);
+    outer.rotation.x = -Math.PI / 2;
+    outer.position.y = -2;
+    outer.receiveShadow = true;
+    WORLD.add(outer);
+  }
 
   /* периметр */
   const WALLT = 30, bH = 620;
@@ -1258,7 +1475,10 @@ function buildMap() {
     const g = fn(p);
     g.position.set(wx(p.x + p.w / 2), 0, wz(p.y + p.h / 2));
     WORLD.add(g);
-    LEVEL.solids.push({ x: p.x, y: p.y, w: p.w, h: p.h });
+    /* здания считают коллизию сами, дорожные декали её не имеют */
+    if (!g.userData.ownSolid && !g.userData.noSolid && p.solid !== false) {
+      LEVEL.solids.push({ x: p.x, y: p.y, w: p.w, h: p.h });
+    }
     LEVEL.props.push({ p: p, mesh: g });
   });
 
@@ -1266,6 +1486,7 @@ function buildMap() {
   (th.lamps || []).forEach(l => addPoint(l[0], l[1] * 3.0, l[2] * 2.4, wx(l[3]), l[4], wz(l[5])));
 
   LEVEL.built = true;
+  LEVEL.key = def.key || '';
 }
 
 /* ---------- пикапы ---------- */
@@ -1318,6 +1539,452 @@ function placeLoot() {
   clearPickups();
   (MAP_DEF.loot || []).forEach(p => addPickup(p.type, p.x, p.y, p.amount));
 }
+
+/* ============================================================
+   ЗДАНИЯ И ПРИГОРОД: склад, церковь, дома, деревья, заборы,
+   колодец, лавка, дороги-декали. Все координаты — в единицах карты.
+   ============================================================ */
+
+/* общие геометрии, которые нельзя освобождать при пересборке мира */
+const SHARED_GEO = [GEO.box, GEO.plane, GEO.cyl8, GEO.cyl12, GEO.cone, GEO.sphere];
+
+function solidBox(x, y, w, h) { LEVEL.solids.push({ x: x, y: y, w: w, h: h }); }
+
+/* детерминированный ГПСЧ: окна и мелочи не меняются при пересборке карты */
+function seedRnd(seed) {
+  let s = (seed >>> 0) || 1;
+  return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+/* треугольная призма: основание base (по Z), высота rise (по Y), длина len (по X) */
+function triPrismGeo(base, rise, len) {
+  const sh = new THREE.Shape();
+  sh.moveTo(-base / 2, 0); sh.lineTo(base / 2, 0); sh.lineTo(0, rise); sh.lineTo(-base / 2, 0);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false });
+  geo.translate(0, 0, -len / 2);
+  geo.rotateY(Math.PI / 2);
+  return geo;
+}
+
+/* двускатная крыша: конёк вдоль X, длина lenCm, пролёт spanCm, подъём rise, низ скатов на yBase */
+function gableRoof(lenCm, spanCm, rise, yBase, roofM, gableM, ov) {
+  const g = new THREE.Group();
+  const half = spanCm / 2;
+  const eave = ov === undefined ? 26 : ov;
+  const ang = Math.atan2(rise, half), sl = Math.hypot(half, rise);
+  const L = sl + eave * 1.15;
+  for (let sgn = 1; sgn >= -1; sgn -= 2) {
+    const slab = box(lenCm + eave * 2, 12, L, roofM, 0, 0, 0);
+    slab.position.set(0, yBase + rise - (L / 2) * Math.sin(ang), sgn * (L / 2) * Math.cos(ang));
+    slab.rotation.x = sgn * ang;
+    g.add(slab);
+  }
+  g.add(box(lenCm + eave * 2, 14, 16, roofM, 0, yBase + rise + 4, 0));
+  if (gableM) {
+    const geo = triPrismGeo(spanCm, rise, 10);
+    for (let sgn = 1; sgn >= -1; sgn -= 2) {
+      const tri = new THREE.Mesh(geo, gableM);
+      tri.position.set(sgn * (lenCm / 2 - 5), yBase, 0);
+      tri.castShadow = true; tri.receiveShadow = true;
+      g.add(tri);
+    }
+  }
+  return g;
+}
+
+/* окно на стене дома/церкви: facePos — плоскость стены в см (локально), off — смещение вдоль стены */
+function addWallWindow(g, face, facePos, off, yc, wc, hc, frameM, glassM) {
+  const horiz = (face === 'S' || face === 'N');
+  const sgn = (face === 'S' || face === 'E') ? 1 : -1;
+  const P = facePos + sgn * 2, G = facePos + sgn * 5, M = facePos + sgn * 8;
+  if (horiz) {
+    g.add(box(wc + 18, hc + 18, 7, frameM, off, yc, P));
+    g.add(box(wc, hc, 7, glassM, off, yc, G));
+    g.add(box(6, hc, 4, frameM, off, yc, M));
+    g.add(box(wc, 6, 4, frameM, off, yc + hc * 0.14, M));
+  } else {
+    g.add(box(7, hc + 18, wc + 18, frameM, P, yc, off));
+    g.add(box(7, hc, wc, glassM, G, yc, off));
+    g.add(box(4, hc, 6, frameM, M, yc, off));
+    g.add(box(4, 6, wc, frameM, M, yc + hc * 0.14, off));
+  }
+}
+
+/* дверь с наличником, ступенькой и козырьком */
+function addWallDoor(g, face, facePos, off, wc, hc, doorM, frameM, roofM) {
+  const horiz = (face === 'S' || face === 'N');
+  const sgn = (face === 'S' || face === 'E') ? 1 : -1;
+  if (horiz) {
+    g.add(box(wc + 20, hc + 16, 8, frameM, off, (hc + 16) / 2, facePos + sgn * 2));
+    g.add(box(wc, hc, 10, doorM, off, hc / 2, facePos + sgn * 5));
+    g.add(box(7, 7, 7, frameM, off + wc * 0.3, hc * 0.48, facePos + sgn * 10));
+    g.add(box(wc + 46, 10, 46, mat('concrete', 0xb6b0a0, .96), off, 5, facePos + sgn * 26));
+    const can = box(wc + 54, 8, 60, roofM, off, hc + 22, facePos + sgn * 30);
+    can.rotation.x = sgn * 0.22;
+    g.add(can);
+  } else {
+    g.add(box(8, hc + 16, wc + 20, frameM, facePos + sgn * 2, (hc + 16) / 2, off));
+    g.add(box(10, hc, wc, doorM, facePos + sgn * 5, hc / 2, off));
+    g.add(box(7, 7, 7, frameM, facePos + sgn * 10, hc * 0.48, off + wc * 0.3));
+    g.add(box(46, 10, wc + 46, mat('concrete', 0xb6b0a0, .96), facePos + sgn * 26, 5, off));
+    const can = box(60, 8, wc + 54, roofM, facePos + sgn * 30, hc + 22, off);
+    can.rotation.z = -sgn * 0.22;
+    g.add(can);
+  }
+}
+
+/* ---------- дом (войти нельзя) ---------- */
+function propHouse(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S;
+  const rnd = seedRnd(p.x * 31 + p.y * 17 + 7);
+  const wallH = 236;
+  const tex = p.tex || 'plaster';
+  const col = p.col === undefined ? 0xd6c7a4 : p.col;
+  const wallM = mat(tex, col, .93, 0, Math.max(1, w / 190), Math.max(1, wallH / 150));
+  const baseM = mat('concrete', 0xb4ad9c, .96);
+  const trimM = mat(null, 0xeae3d1, .85);
+  const roofM = mat(p.roofTex || 'plank', p.roof === undefined ? 0x8a4632 : p.roof, .88, 0, 3, 2);
+  const gableM = mat(tex, col, .93, 0, 2, 1.4);
+  const doorM = mat('wood', p.door === undefined ? 0x6a4326 : p.door, .85);
+  const litM = MAT_EMIT(0xffd27a, 1.15), darkM = mat(null, 0x2e3c48, .22, .55);
+
+  g.add(box(w + 12, 30, d + 12, baseM, 0, 15, 0));
+  g.add(box(w, wallH, d, wallM, 0, wallH / 2, 0));
+
+  const span = Math.min(w, d), alongX = w >= d;
+  const rise = Math.max(104, span * 0.44);
+  const roof = gableRoof(alongX ? w : d, span, rise, wallH, roofM, gableM, 24);
+  if (!alongX) roof.rotation.y = Math.PI / 2;
+  g.add(roof);
+
+  /* труба */
+  const chx = (rnd() < .5 ? -1 : 1) * (alongX ? w * 0.28 : w * 0.2);
+  const chz = (rnd() < .5 ? -1 : 1) * (alongX ? d * 0.2 : d * 0.28);
+  const chB = wallH + rise * 0.12, chT = wallH + rise + 52;
+  g.add(box(44, chT - chB, 44, mat('brick', 0xa4653f, .95, 0, 1, 1.4), chx, (chB + chT) / 2, chz));
+  g.add(box(56, 12, 56, baseM, chx, chT + 5, chz));
+
+  /* окна и дверь по четырём стенам */
+  const face = p.face || 'S';
+  ['S', 'N', 'E', 'W'].forEach(f => {
+    const horiz = (f === 'S' || f === 'N');
+    const len = horiz ? w : d;
+    const fp = (horiz ? d : w) / 2;
+    const lit = () => rnd() < .55 ? litM : darkM;
+    if (f === face) {
+      addWallDoor(g, f, fp, 0, 100, 196, doorM, trimM, roofM);
+      const off = len / 2 - 66;
+      if (off > 104) {
+        addWallWindow(g, f, fp, -off, 152, 76, 108, trimM, lit());
+        addWallWindow(g, f, fp, off, 152, 76, 108, trimM, lit());
+      }
+    } else if (len > 306) {
+      addWallWindow(g, f, fp, -len * 0.25, 152, 80, 110, trimM, lit());
+      addWallWindow(g, f, fp, len * 0.25, 152, 80, 110, trimM, lit());
+    } else {
+      addWallWindow(g, f, fp, 0, 152, 80, 110, trimM, lit());
+    }
+  });
+  return g;
+}
+
+/* ---------- дерево ---------- */
+function propTree(p) {
+  const g = new THREE.Group();
+  const sc = p.s || 1;
+  const trunkM = mat('wood', 0x6a4a2e, .95, 0, 1, 2);
+  g.add(cyl(20 * sc, 250 * sc, trunkM, 0, 125 * sc, 0, 8));
+  const leafM = mat('fabric', 0x4f8a42, .95);
+  const leafM2 = mat('fabric', 0x3d7436, .95);
+  [
+    [0, 292, 0, 104], [58, 248, 34, 74], [-62, 262, -24, 80],
+    [16, 334, -36, 66], [-22, 238, 58, 70]
+  ].forEach((b, i) => {
+    g.add(sphere(b[3] * sc, i % 2 ? leafM2 : leafM, b[0] * sc, b[1] * sc, b[2] * sc));
+  });
+  return g;
+}
+
+/* ---------- забор ---------- */
+function propFence(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S, alongX = w >= d, len = alongX ? w : d;
+  const woodM = mat('plank', p.col === undefined ? 0x9a7048 : p.col, .9, 0, Math.max(1, len / 120), 1);
+  const postM = mat('wood', 0x6a4a2c, .92);
+  const Hf = 108;
+  const n = Math.max(2, Math.round(len / 70));
+  for (let i = 0; i < n; i++) {
+    const t = -len / 2 + (i + .5) * (len / n);
+    g.add(box(9, Hf + 14, 9, postM, alongX ? t : 0, (Hf + 14) / 2, alongX ? 0 : t));
+  }
+  g.add(box(alongX ? len : 5, 8, alongX ? 5 : len, postM, 0, 92, 0));
+  g.add(box(alongX ? len : 6, 74, alongX ? 6 : len, woodM, 0, 54, 0));
+  return g;
+}
+
+/* ---------- лавка ---------- */
+function propBench(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S, alongX = w >= d, len = alongX ? w : d;
+  const woodM = mat('plank', 0x9a7448, .88);
+  const darkM = mat('wood', 0x5a3e24, .9);
+  if (alongX) {
+    g.add(box(len, 8, d, woodM, 0, 46, 0));
+    g.add(box(len, 44, 7, woodM, 0, 76, -d / 2 + 4));
+    g.add(box(8, 46, d - 8, darkM, -len / 2 + 8, 23, 0));
+    g.add(box(8, 46, d - 8, darkM, len / 2 - 8, 23, 0));
+  } else {
+    g.add(box(w, 8, len, woodM, 0, 46, 0));
+    g.add(box(7, 44, len, woodM, -w / 2 + 4, 76, 0));
+    g.add(box(w - 8, 46, 8, darkM, 0, 23, -len / 2 + 8));
+    g.add(box(w - 8, 46, 8, darkM, 0, 23, len / 2 - 8));
+  }
+  return g;
+}
+
+/* ---------- колодец ---------- */
+function propWell(p) {
+  const g = new THREE.Group();
+  const r = Math.min(p.w, p.h) * S / 2;
+  const stoneM = mat('concrete', 0xb9b3a2, .96, 0, 2, 1);
+  g.add(cyl(r, 76, stoneM, 0, 38, 0, 12));
+  g.add(cyl(r * 1.1, 10, mat('concrete', 0xa29c8c, .96), 0, 80, 0, 12));
+  g.add(cyl(r * 0.72, 4, mat(null, 0x1c2a30, .2, .6), 0, 82, 0, 12));
+  const woodM = mat('wood', 0x7a5632, .9);
+  for (const sx of [-1, 1]) g.add(box(10, 210, 10, woodM, sx * r * 0.82, 105, 0));
+  const roof = gableRoof(r * 2.5, r * 2.0, r * 0.8, 196, mat('plank', 0x7a4a30, .9), mat('wood', 0x6a4a2e, .9), 12);
+  g.add(roof);
+  g.add(box(r * 1.8, 8, 8, woodM, 0, 150, 0));
+  g.add(cyl(1.2, 120, mat('fabric', 0xcdb277, .98), 0, 96, 0, 8));
+  g.add(cyl(r * 0.3, r * 0.4, mat('wood', 0x8a6038, .9), 0, 46, 0, 8));
+  return g;
+}
+
+/* ---------- дорога/тропинка (декаль, без коллизии) ---------- */
+function propRoad(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S;
+  const m = mat(p.tex || 'asphalt', p.col === undefined ? 0x9a9a98 : p.col, .97, 0,
+    Math.max(1, Math.round(w / 210)), Math.max(1, Math.round(d / 210)));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 1.4;
+  mesh.receiveShadow = true;
+  g.add(mesh);
+  g.userData.noSolid = true;
+  return g;
+}
+
+/* ---------- СКЛАД (можно войти): ворота с востока, двери на север и юг ---------- */
+function propWarehouse(p) {
+  const g = new THREE.Group();
+  const X0 = p.x, Y0 = p.y, W = p.w, D = p.h;
+  const cx = X0 + W / 2, cy = Y0 + D / 2, hw = W / 2, hd = D / 2;
+  const T = 22, H = 400;
+  g.userData.ownSolid = true;
+
+  const brickM = mat('brick', 0xb9764a, .94, 0, 2.4, 1.5);
+  const brickM2 = mat('brick', 0xa8693f, .95, 0, 1.6, 1.4);
+  const concM = mat('concrete', 0xb2aa98, .96, 0, 1.2, 2);
+  const steelM = mat('metal', 0x5a646c, .6, .5);
+  const roofM = mat('metal', 0x76857d, .7, .35, 4, 3);
+  const floorM = mat('concrete', 0x8d8a82, .97, 0, 6, 6);
+  const woodM = mat('wood', 0x8a6038, .9);
+
+  /* стена в координатах карты: сама добавляет коллизию */
+  function seg(x0, y0, x1, y1) {
+    const wcm = (x1 - x0) * S, dcm = (y1 - y0) * S;
+    const mx = ((x0 + x1) / 2 - cx) * S, mz = ((y0 + y1) / 2 - cy) * S;
+    g.add(box(wcm, H, dcm, brickM, mx, H / 2, mz));
+    g.add(box(wcm + 8, 44, dcm + 8, concM, mx, 22, mz));
+    g.add(box(wcm + 10, 14, dcm + 10, concM, mx, H + 7, mz));
+    solidBox(x0, y0, x1 - x0, y1 - y0);
+  }
+  /* западная стена */
+  seg(X0, Y0, X0 + T, Y0 + D);
+  /* северная: дверь x 150..210 */
+  seg(X0, Y0, 150, Y0 + T);
+  seg(210, Y0, X0 + W, Y0 + T);
+  /* восточная: ворота y 300..410 (до юго-восточного угла) */
+  seg(X0 + W - T, Y0, X0 + W, 300);
+  /* южная: дверь x 280..340 */
+  seg(X0, Y0 + D - T, 280, Y0 + D);
+  seg(340, Y0 + D - T, X0 + W, Y0 + D);
+
+  /* угловые столбы */
+  [[X0 + 15, Y0 + 15], [X0 + W - 15, Y0 + 15], [X0 + 15, Y0 + D - 15], [X0 + W - 15, Y0 + D - 15], [X0 + W - 15, 315]]
+    .forEach(c => g.add(box(34, H + 18, 34, concM, (c[0] - cx) * S, (H + 18) / 2, (c[1] - cy) * S)));
+
+  /* пол внутри */
+  g.add(box((W - 2 * T + 10) * S, 4, (D - 2 * T + 10) * S, floorM, 0, 2, 0));
+
+  /* рулонные ворота (подняты) и балка над ними */
+  g.add(box(34, 66, 306, steelM, (X0 + W - 11 - cx) * S, H - 46, (355 - cy) * S));
+  g.add(box(46, 18, 330, steelM, (X0 + W - 11 - cx) * S, H - 4, (355 - cy) * S));
+
+  /* крыша */
+  const roof = gableRoof(W * S, D * S, 240, H, roofM, brickM2, 26);
+  g.add(roof);
+
+  /* стропила и затяжки */
+  [-86, 0, 86].forEach(zu => {
+    g.add(box(W * S - 70, 16, 16, woodM, 0, H + 62, zu * S));
+    g.add(box(16, 170, 16, woodM, 0, H + 140, zu * S));
+  });
+
+  /* подвесные фонари (свет — в theme.lamps) */
+  function hangLamp(lx, lz, y) {
+    g.add(cyl(2.5, H - y, steelM, lx, (H + y) / 2, lz, 8));
+    g.add(box(48, 18, 48, MAT_EMIT(0xffdca0, 1.8), lx, y - 13, lz));
+    const gl = glow(0xffcf90, 200, .55); gl.position.set(lx, y - 24, lz); g.add(gl);
+  }
+  hangLamp((180 - cx) * S, (260 - cy) * S, 300);
+  hangLamp((320 - cx) * S, (300 - cy) * S, 300);
+
+  return g;
+}
+
+/* ---------- МАЛАЯ ЦЕРКОВЬ (можно войти): неф, апсида, колокольня ---------- */
+function propChurch(p) {
+  const g = new THREE.Group();
+  const X0 = p.x, Y0 = p.y, W = p.w, D = p.h;
+  const cx = X0 + W / 2, cy = Y0 + D / 2;      // 700, 213
+  const X1 = X0 + W, Y1 = Y0 + D;               // 805, 360
+  const T = 18, H = 300, AH = 240;
+  const apD = p.ap || 74, apW = p.aw || 84;
+  const apX0 = cx - apW / 2, apX1 = cx + apW / 2;   // 658, 742
+  const apY1 = Y0 + apD;                             // 140
+  g.userData.ownSolid = true;
+
+  const plasterM = mat('plaster', 0xe6dfce, .93, 0, 2.4, 1.6);
+  const plinthM = mat('concrete', 0xaaa494, .96, 0, 1.4, 2);
+  const roofM = mat('metal', 0x3f7a6a, .62, .4, 4, 3);
+  const woodM = mat('plank', 0x9c7649, .88, 0, 3, 2);
+  const woodDarkM = mat('wood', 0x6a4a2a, .9);
+  const goldM = new THREE.MeshStandardMaterial({
+    color: 0xe2b23c, roughness: .38, metalness: .55, emissive: 0x5a3f08, emissiveIntensity: .45, flatShading: true
+  });
+  const floorM = mat('plank', 0xa8865a, .9, 0, 5, 6);
+  const carpetM = mat('fabric', 0x8a2a24, .96, 0, 2, 6);
+  const litM = MAT_EMIT(0xffcf7a, 1.2), darkM = mat(null, 0x2c3a48, .22, .55);
+
+  function seg(x0, y0, x1, y1, h) {
+    const hh = h || H;
+    const wcm = (x1 - x0) * S, dcm = (y1 - y0) * S;
+    const mx = ((x0 + x1) / 2 - cx) * S, mz = ((y0 + y1) / 2 - cy) * S;
+    g.add(box(wcm, hh, dcm, plasterM, mx, hh / 2, mz));
+    g.add(box(wcm + 8, 34, dcm + 8, plinthM, mx, 17, mz));
+    g.add(box(wcm + 10, 12, dcm + 10, plinthM, mx, hh + 6, mz));
+    solidBox(x0, y0, x1 - x0, y1 - y0);
+  }
+  /* западная стена с боковой дверью (y 253..313) */
+  seg(X0, apY1, X0 + T, 253);
+  seg(X0, 313, X0 + T, Y1);
+  /* южная стена с главным входом (x 666..730) */
+  seg(X0, Y1 - T, 666, Y1);
+  seg(730, Y1 - T, X1, Y1);
+  /* северная стена нефа с проходом в алтарь (x 668..728) */
+  seg(X0, apY1, 668, apY1 + T);
+  seg(728, apY1, X1, apY1 + T);
+  /* апсида */
+  seg(apX0, Y0, apX1, Y0 + T, AH);
+  seg(apX0, Y0 + T, apX0 + T, apY1, AH);
+  seg(apX1 - T, Y0 + T, apX1, apY1, AH);
+
+  /* полы: неф, апсида, ковёр */
+  g.add(box((X1 - T - (X0 + T)) * S, 3, (Y1 - T - (apY1 + T)) * S, floorM,
+    ((X0 + T + X1 - T) / 2 - cx) * S, 1.5, ((apY1 + T + Y1 - T) / 2 - cy) * S));
+  g.add(box((apX1 - apX0 - 2 * T) * S, 3, (apY1 - Y0 - T) * S, floorM,
+    (cx - cx) * S, 1.6, ((Y0 + T + apY1) / 2 - cy) * S));
+  g.add(box(32 * S, 2, 222 * S, carpetM, 0, 3.4, ((116 + 338) / 2 - cy) * S));
+
+  /* окна */
+  addWallWindow(g, 'E', (X1 - cx) * S, (192 - cy) * S, 196, 66, 150, plinthM, litM);
+  addWallWindow(g, 'E', (X1 - cx) * S, (254 - cy) * S, 196, 66, 150, plinthM, litM);
+  addWallWindow(g, 'E', (X1 - cx) * S, (314 - cy) * S, 196, 66, 150, plinthM, darkM);
+  addWallWindow(g, 'W', (X0 - cx) * S, (196 - cy) * S, 196, 66, 150, plinthM, litM);
+  addWallWindow(g, 'N', (Y0 - cy) * S, 0, 170, 62, 130, plinthM, litM);
+  addWallWindow(g, 'S', (Y1 - cy) * S, 0, 250, 86, 62, plinthM, litM);
+
+  /* потолок апсиды (под конусом крыши) */
+  g.add(box((apW - 2 * T) * S, 12, (apD - T) * S, plasterM, 0, AH - 6, ((Y0 + T + apY1) / 2 - cy) * S));
+
+  /* иконы в нефе по сторонам алтарного прохода */
+  [[634, 196], [766, 196]].forEach(c => {
+    const mx = (c[0] - cx) * S, mz = (apY1 + T - cy) * S + 5;
+    g.add(box(48, 66, 6, goldM, mx, c[1], mz));
+    g.add(box(38, 56, 8, mat(null, 0x3c2a1c, .65), mx, c[1], mz + 2));
+    g.add(box(22, 30, 9, mat(null, 0x8a2a20, .75), mx, c[1] - 8, mz + 3.5));           // риза
+    g.add(box(13, 16, 10, mat(null, 0xd8b688, .7), mx, c[1] + 8, mz + 4));             // лик
+    g.add(box(6, 9, 11, mat(null, 0x5a4030, .8), mx, c[1] + 2, mz + 4.5));             // борода
+    const hl = glow(0xffd870, 34, .85); hl.position.set(mx, c[1] + 18, mz + 6); g.add(hl);  // нимб
+  });
+
+  /* лавки: 3 ряда по 2 колонны, проход по центру */
+  [244, 282, 320].forEach(yy => {
+    [647, 743].forEach(xx => {
+      const mx = ((xx + 20) - cx) * S, mz = (yy - cy) * S;
+      g.add(box(40 * S, 14, 12 * S, woodM, mx, 46, mz));
+      g.add(box(40 * S, 54, 5 * S, woodDarkM, mx, 74, mz - 5.5 * S));
+      g.add(box(5 * S, 46, 10 * S, woodDarkM, mx - 17.5 * S, 23, mz));
+      g.add(box(5 * S, 46, 10 * S, woodDarkM, mx + 17.5 * S, 23, mz));
+      solidBox(xx, yy - 6, 40, 12);
+    });
+  });
+
+  /* алтарь в апсиде */
+  const ax = 0, az = (104 - cy) * S;
+  g.add(box(28 * S, 100, 10 * S, woodDarkM, ax, 50, az));
+  g.add(box(30 * S, 8, 12 * S, mat(null, 0xeae2ce, .8), ax, 104, az));
+  g.add(box(5, 48, 5, goldM, ax, 132, az));
+  g.add(box(26, 5, 5, goldM, ax, 142, az));
+  solidBox(686, 99, 28, 10);
+  [-12, 12].forEach(dx => {
+    g.add(cyl(2.5, 24, MAT_EMIT(0xffd890, 1.7), ax + dx * S, 120, az + 6, 8));
+    const gl = glow(0xffd070, 40, .9); gl.position.set(ax + dx * S, 138, az + 6); g.add(gl);
+  });
+
+  /* крыша нефа: конёк вдоль OY */
+  const nr = gableRoof((Y1 - apY1) * S, W * S, 250, H, roofM, plasterM, 22);
+  nr.rotation.y = Math.PI / 2;
+  nr.position.set(0, 0, ((apY1 + Y1) / 2 - cy) * S);
+  g.add(nr);
+
+  /* крыша апсиды: конус и главка */
+  const apz = ((Y0 + apY1) / 2 - cy) * S;
+  const ac = new THREE.Mesh(GEO.cone, roofM);
+  ac.scale.set(352, 170, 352);
+  ac.position.set(0, AH + 85, apz);
+  ac.castShadow = true; ac.receiveShadow = true;
+  g.add(ac);
+  const ad = sphere(46, goldM, 0, AH + 170 + 40, apz); ad.scale.set(92, 116, 92); g.add(ad);
+  g.add(box(7, 48, 7, goldM, 0, AH + 170 + 40 + 74, apz));
+  g.add(box(28, 7, 7, goldM, 0, AH + 170 + 40 + 82, apz));
+
+  /* колокольня над входом */
+  const tz = (316 - cy) * S, tw = 324, td = 264;
+  g.add(box(tw, 210, td, plasterM, 0, 420 + 105, tz));            // 420..630
+  g.add(box(tw + 16, 16, td + 16, plinthM, 0, 428, tz));
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(c => {
+    g.add(box(36, 120, 36, plasterM, c[0] * (tw / 2 - 18), 690, tz + c[1] * (td / 2 - 18)));
+  });
+  g.add(box(tw + 14, 24, td + 14, plinthM, 0, 762, tz));          // плита 750..774
+  g.add(cyl(26, 42, goldM, 0, 690, tz, 12));                       // колокол
+  g.add(cyl(78, 46, plasterM, 0, 797, tz, 12));                    // барабан
+  const dome = sphere(84, goldM, 0, 880, tz); dome.scale.set(168, 200, 168); g.add(dome);
+  g.add(cyl(13, 72, goldM, 0, 982, tz, 8));
+  g.add(box(10, 100, 10, goldM, 0, 1068, tz));
+  g.add(box(54, 10, 10, goldM, 0, 1084, tz));
+  const foot = box(48, 10, 10, goldM, 0, 1042, tz); foot.rotation.z = 0.42; g.add(foot);
+
+  return g;
+}
+
+Object.assign(PROP_BUILDERS, {
+  house: propHouse, warehouse: propWarehouse, church: propChurch,
+  tree: propTree, fence: propFence, bench: propBench, well: propWell, road: propRoad
+});
 
 /* ============================================================
    ИГРОК: движение, столкновения, оружие, эффекты, способности
@@ -2070,6 +2737,7 @@ const BOT_RANGE = { pistol: 180, smg: 250, rifle: 350, lmg: 400, shotgun: 160, s
 
 const MATCH = {
   phase: 'menu',          /* menu | buy | live | roundEnd | matchEnd */
+  map: 'yard',
   team: 'ussr',
   cls: 'assault',
   round: 1,
@@ -2192,9 +2860,18 @@ function teamSpawnPoint(team) {
     if (team !== MATCH.team && PLAYER.respawnT <= 0) {
       sc += Math.min(320, Math.hypot(PLAYER.x - x, PLAYER.y - y)) * .3;
     }
-    if (sc > bestScore) { bestScore = sc; best = { x: x, y: y }; }
+    if (sc > bestScore) { bestScore = sc; best = { x: x, y: y, yaw: s.yaw }; }
   }
-  return best || freeSpot(pts[0].x, pts[0].y, 16);
+  if (best) return best;
+  const f = freeSpot(pts[0].x, pts[0].y, 16);
+  return { x: f.x, y: f.y, yaw: pts[0].yaw };
+}
+
+/* направление взгляда при спавне: у точки может быть свой yaw */
+function spawnYaw(team, at) {
+  if (at && at.yaw !== undefined) return at.yaw;
+  const def = team === 'ussr' ? MAP_DEF.ussrYaw : MAP_DEF.axisYaw;
+  return def === undefined ? (team === 'ussr' ? 0 : Math.PI) : def;
 }
 
 function spawnBot(b) {
@@ -2436,7 +3113,7 @@ function respawnPlayer() {
   PLAYER.pitch = 0;
   PLAYER.respawnT = 0;
   PLAYER.lastHitBy = null;
-  PLAYER.yaw = MATCH.team === 'ussr' ? 0 : Math.PI;
+  PLAYER.yaw = spawnYaw(MATCH.team, at);
   const st = PLAYER.weapons[PLAYER.weapon];
   if (st && st.mag === 0 && st.reserve > 0) startReload();
   toast('В бой!', 1000);
@@ -2508,7 +3185,7 @@ function startMatch(team, cls) {
   MATCH.roundResult = null; MATCH.matchResult = null;
   MATCH.paused = false;
 
-  if (!LEVEL.built) buildMap();
+  if (!LEVEL.built || LEVEL.key !== MATCH.map) { selectMap(MATCH.map); buildMap(); }
   resetLoadout();
   makeRoster();
   startRound();
@@ -2549,7 +3226,7 @@ function deploy() {
   PLAYER.invuln = 1.2;
   PLAYER.respawnT = 0;
   PLAYER.pitch = 0;
-  PLAYER.yaw = MATCH.team === 'ussr' ? 0 : Math.PI;
+  PLAYER.yaw = spawnYaw(MATCH.team, at);
   spawnAllBots();
   MATCH.phase = 'live';
   MATCH.liveT = MATCH.roundTime;
@@ -2705,6 +3382,7 @@ function loadConfig() {
       if (c.targetScore) GAME_CFG.targetScore = c.targetScore;
       if (c.buyTime) GAME_CFG.buyTime = c.buyTime;
       if (typeof c.sound === 'boolean') soundOn = c.sound;
+      if (c.map && MAPS[c.map]) MATCH.map = c.map;
     }
   } catch (e) { /* ignore */ }
 }
@@ -2712,7 +3390,7 @@ function saveConfig() {
   try {
     localStorage.setItem(CFG_KEY, JSON.stringify({
       roundTime: GAME_CFG.roundTime, targetScore: GAME_CFG.targetScore,
-      buyTime: GAME_CFG.buyTime, sound: soundOn
+      buyTime: GAME_CFG.buyTime, sound: soundOn, map: MATCH.map
     }));
   } catch (e) { /* ignore */ }
 }
@@ -2799,6 +3477,15 @@ function updateHud() {
   if (HU.timer) HU.timer.textContent = fmtTime(MATCH.phase === 'buy' ? MATCH.buyT : MATCH.liveT);
 }
 
+/* ---------------- выбор карты ---------------- */
+function applyMap(key) {
+  MATCH.map = MAPS[key] ? key : 'yard';
+  selectMap(MATCH.map);
+  buildMap();
+  placeLoot();
+  renderTeamSelect();
+}
+
 /* ---------------- выбор команды и класса ---------------- */
 function renderTeamSelect() {
   const t = MATCH.team;
@@ -2820,10 +3507,26 @@ function renderTeamSelect() {
         '</button>';
     }).join('');
   }
+  /* выбор карты */
+  const mp = $('mapPick');
+  if (mp) {
+    mp.innerHTML = MAP_ORDER.map(k => {
+      const m = MAPS[k];
+      return '<button class="map-btn' + (k === MATCH.map ? ' sel' : '') + '" type="button" data-map="' + k + '">' +
+        '<span class="mb-name">' + m.name + '</span>' +
+        '<span class="mb-sub">' + m.brief + '</span></button>';
+    }).join('');
+  }
+  const um = $('teamUssrNote'), am = $('teamAxisNote'), mm = $('menuMapName');
+  if (um) um.textContent = MAP_DEF.ussrNote || 'Спавн СССР';
+  if (am) am.textContent = MAP_DEF.axisNote || 'Спавн ОСИ';
+  if (mm) mm.textContent = 'КАРТА · ' + MAP_DEF.name;
+
   const hint = $('teamHint');
   if (hint) {
     const ti = TEAM_INFO[t], c = CLASSES[MATCH.cls];
-    hint.textContent = 'Ты играешь за ' + ti.full + ' · класс ' + c.name + '. Цель раунда — ' +
+    hint.textContent = 'Ты играешь за ' + ti.full + ' · класс ' + c.name + '. Карта «' + MAP_DEF.name + '»: ' +
+      (t === 'ussr' ? MAP_DEF.ussrNote : MAP_DEF.axisNote) + '. Цель раунда — ' +
       GAME_CFG.targetScore + ' очков (фраг = ' + GAME_CFG.pointsPerFrag + '). Раундов: ' + GAME_CFG.rounds + '.';
   }
 }
@@ -2944,6 +3647,13 @@ function bindUi() {
     const b = $('menuSoundBtn'); if (b) b.textContent = 'Звук: ' + (soundOn ? 'ВКЛ' : 'ВЫКЛ');
   });
   ['ussr', 'axis'].forEach(id => on('team_' + id, () => { MATCH.team = id; renderTeamSelect(); }));
+  const mp = $('mapPick');
+  if (mp) mp.addEventListener('click', e => {
+    const b = e.target.closest('[data-map]'); if (!b) return;
+    if (b.dataset.map === MATCH.map) return;
+    applyMap(b.dataset.map);
+    saveConfig();
+  });
   const cg = $('classGrid');
   if (cg) cg.addEventListener('click', e => {
     const b = e.target.closest('.class-card'); if (!b) return;
@@ -2996,9 +3706,10 @@ function tick(dt) {
   /* медленный облёт карты в меню */
   if (MATCH.phase === 'menu' || MATCH.phase === 'matchEnd') {
     menuT += dt;
-    const cx = wx(500), cz = wz(340);
-    camera.position.set(cx + Math.sin(menuT * 0.10) * 300, 290 + Math.sin(menuT * 0.18) * 18, cz + Math.cos(menuT * 0.10) * 300);
-    camera.lookAt(cx, 110, cz);
+    const v = MAP_DEF.view || { x: 500, y: 340, r: 300, h: 290, ty: 110 };
+    const cx = wx(v.x), cz = wz(v.y);
+    camera.position.set(cx + Math.sin(menuT * 0.10) * v.r, v.h + Math.sin(menuT * 0.18) * 18, cz + Math.cos(menuT * 0.10) * v.r);
+    camera.lookAt(cx, v.ty, cz);
   }
 }
 
@@ -3017,6 +3728,7 @@ function boot() {
   if ($('menuSoundBtn')) $('menuSoundBtn').textContent = 'Звук: ' + (soundOn ? 'ВКЛ' : 'ВЫКЛ');
   bindInput();
   bindUi();
+  selectMap(MATCH.map);
   buildMap();
   placeLoot();
   buildWeaponSlots();
@@ -3035,6 +3747,8 @@ function boot() {
 window.__DBG = {
   MATCH: MATCH, PLAYER: PLAYER, BOTS: BOTS, ENEMIES: ENEMIES, PICKUPS: PICKUPS,
   LEVEL: LEVEL, WEAPONS: WEAPONS, CLASSES: CLASSES, GAME_CFG: GAME_CFG, MAP_DEF: MAP_DEF,
+  MAPS: MAPS, MAP_ORDER: MAP_ORDER, selectMap: selectMap, applyMap: applyMap, buildMap: buildMap, placeLoot: placeLoot,
+  teamSpawnPoint: teamSpawnPoint, spawnYaw: spawnYaw,
   STATS: STATS, camera: camera, scene: scene, renderer: renderer,
   MORTARS: MORTARS, SHELLS: SHELLS, GRENADES: GRENADES,
   startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon,
