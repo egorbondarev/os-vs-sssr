@@ -862,9 +862,152 @@ const MAPS = {
       { type: 'ammo', x: 520, y: 320, amount: 30 },
       { type: 'medkit', x: 406, y: 180 }
     ]
+  },
+
+  /* ---------- карта 3: ПОРТ ---------- */
+  port: {
+    key: 'port',
+    name: 'ПОРТ',
+    brief: 'Гавань, КПП и малый склад',
+    ussrNote: 'Спавн в гавани · красные',
+    axisNote: 'Спавн у КПП · синие',
+    ussrYaw: 0, axisYaw: Math.PI,
+    view: { x: 500, y: 330, r: 880, h: 760, ty: 60 },
+    theme: {
+      bg: 0xbcd6e4, fog: 0xbcd6e4, fogD: 0.00012,
+      sky: [0x2f6aa8, 0xcfe0e8],
+      hemi: [0xcbe0f2, 0x6a7468, 0.5], amb: 0xb6c8d6, ambI: 0.18,
+      moonI: 2.35, moonC: 0xfff0d8,
+      floor: ['concrete', 0xb4b0a4],
+      outer: ['gravel', 0x7e8274],
+      lamps: [
+        /* причал */
+        [0xffe6b0, 0.55, 620, 150, 440, 396],
+        [0xffe6b0, 0.55, 620, 430, 440, 396],
+        /* склад внутри */
+        [0xffdca0, 0.8, 480, 470, 250, 172],
+        [0xffdca0, 0.8, 480, 570, 250, 208],
+        /* КПП */
+        [0xffe0a8, 0.6, 560, 840, 420, 300],
+        [0xffe0a8, 0.5, 520, 890, 420, 380],
+        /* восточный берег и баржа */
+        [0xffe6b0, 0.45, 560, 700, 420, 470],
+        [0xbfe0ff, 0.4, 520, 260, 420, 470]
+      ]
+    },
+    props: [
+      /* --- вода гавани --- */
+      { type: 'water', x: 30, y: 418, w: 570, h: 232 },
+
+      /* --- причальная стенка (разрывы — под пирсы) --- */
+      { type: 'quay', x: 30, y: 404, w: 76, h: 14 },
+      { type: 'quay', x: 194, y: 404, w: 192, h: 14 },
+      { type: 'quay', x: 448, y: 404, w: 48, h: 14 },
+      { type: 'quay', x: 554, y: 404, w: 46, h: 14 },
+      /* восточный берег */
+      { type: 'quay', x: 600, y: 418, w: 14, h: 232 },
+
+      /* --- пирсы и баржа --- */
+      { type: 'pier', x: 110, y: 400, w: 80, h: 160 },
+      { type: 'pier', x: 390, y: 400, w: 54, h: 128 },
+      { type: 'pier', x: 500, y: 400, w: 50, h: 96 },
+      { type: 'gangway', x: 186, y: 498, w: 32, h: 36 },
+      { type: 'ship', x: 198, y: 448, w: 142, h: 168 },
+
+      /* --- дороги-декали --- */
+      { type: 'road', x: 300, y: 336, w: 660, h: 80, tex: 'asphalt', col: 0x70747a },
+      { type: 'road', x: 30, y: 380, w: 570, h: 24, tex: 'gravel' },
+      { type: 'road', x: 440, y: 270, w: 160, h: 70, tex: 'gravel' },
+      { type: 'road', x: 620, y: 430, w: 350, h: 210, tex: 'gravel' },
+      { type: 'road', x: 60, y: 44, w: 290, h: 200, tex: 'gravel' },
+
+      /* --- контейнерный двор (северо-запад) --- */
+      { type: 'container', x: 50, y: 60, w: 130, h: 56 },
+      { type: 'container', x: 50, y: 128, w: 130, h: 56 },
+      { type: 'container', x: 200, y: 60, w: 56, h: 120 },
+      { type: 'container', x: 290, y: 60, w: 56, h: 120 },
+      { type: 'crate', x: 60, y: 210, w: 46, h: 46 },
+      { type: 'barrel', x: 130, y: 226, w: 34, h: 34 },
+      { type: 'barrel', x: 60, y: 296, w: 34, h: 34 },
+      { type: 'truck', x: 180, y: 200, w: 70, h: 130 },
+
+      /* --- малый склад --- */
+      { type: 'depot', x: 380, y: 96, w: 280, h: 180 },
+
+      /* --- КПП (спавн ОСИ) --- */
+      { type: 'checkpoint', x: 800, y: 250, w: 130, h: 172, roadY0: 336, roadY1: 416, gateX: 890, booth: [806, 254, 872, 320] },
+      { type: 'sandbag', x: 726, y: 300, w: 84, h: 32 },
+      { type: 'barrier', x: 930, y: 340, w: 26, h: 88 },
+      { type: 'sandbag', x: 940, y: 250, w: 36, h: 70 },
+
+      /* --- краны --- */
+      { type: 'crane', x: 300, y: 290, w: 44, h: 44, dir: -1.57 },
+      { type: 'crane', x: 660, y: 600, w: 44, h: 44, dir: 1.57 },
+
+      /* --- восточный берег (за водой) --- */
+      { type: 'container', x: 640, y: 430, w: 120, h: 56 },
+      { type: 'container', x: 780, y: 430, w: 120, h: 56 },
+      { type: 'crate', x: 640, y: 520, w: 46, h: 46 },
+      { type: 'barrel', x: 720, y: 530, w: 34, h: 34 },
+      { type: 'truck', x: 800, y: 520, w: 70, h: 120 },
+
+      /* --- мелочь по карте --- */
+      { type: 'crate', x: 330, y: 250, w: 46, h: 46 },
+      { type: 'barrel', x: 356, y: 300, w: 34, h: 34 },
+      { type: 'sandbag', x: 430, y: 300, w: 92, h: 32 },
+      { type: 'sandbag', x: 600, y: 306, w: 80, h: 32 },
+      { type: 'barrel', x: 700, y: 300, w: 34, h: 34 },
+      { type: 'crate', x: 740, y: 250, w: 44, h: 44 },
+      { type: 'barrier', x: 502, y: 440, w: 26, h: 56 },
+      { type: 'lamp', x: 150, y: 390, w: 12, h: 12 },
+      { type: 'lamp', x: 430, y: 390, w: 12, h: 12 },
+      { type: 'lamp', x: 840, y: 328, w: 12, h: 12 },
+      { type: 'lamp', x: 700, y: 470, w: 12, h: 12 }
+    ],
+    /* спавн СССР — в гавани: пирсы, палуба баржи, причал */
+    ussrSpawns: [
+      { x: 150, y: 470, yaw: -0.55 },
+      { x: 150, y: 530, yaw: -0.5 },
+      { x: 240, y: 520, yaw: -2.7 },
+      { x: 300, y: 570, yaw: -1.55 },
+      { x: 415, y: 440, yaw: 0.2 },
+      { x: 525, y: 420, yaw: 1.2 },
+      { x: 300, y: 384, yaw: 0.4 },
+      { x: 60, y: 380, yaw: 0.6 }
+    ],
+    /* спавн ОСИ — за КПП и вокруг него */
+    axisSpawns: [
+      { x: 900, y: 280, yaw: 3.0 },
+      { x: 945, y: 165, yaw: 2.9 },
+      { x: 890, y: 282, yaw: 3.14 },
+      { x: 930, y: 505, yaw: 3.0 },
+      { x: 930, y: 545, yaw: -2.6 },
+      { x: 940, y: 200, yaw: 2.6 },
+      { x: 786, y: 200, yaw: 3.1 }
+    ],
+    /* лут: склад, причал, баржа, КПП, восточный берег */
+    loot: [
+      { type: 'ppsh41', x: 455, y: 190 },
+      { type: 'stg44', x: 560, y: 190 },
+      { type: 'tozb', x: 465, y: 225 },
+      { type: 'mp40', x: 575, y: 222 },
+      { type: 'mosin', x: 490, y: 135 },
+      { type: 'mauser98', x: 525, y: 148 },
+      { type: 'svd', x: 570, y: 150 },
+      { type: 'mosin_scoped', x: 450, y: 145 },
+      { type: 'fg42', x: 505, y: 225 },
+      { type: 'ammo', x: 535, y: 200, amount: 40 },
+      { type: 'medkit', x: 590, y: 132 },
+      { type: 'ppsh41', x: 150, y: 470 },
+      { type: 'ammo', x: 250, y: 500, amount: 30 },
+      { type: 'medkit', x: 884, y: 296 },
+      { type: 'ammo', x: 770, y: 500, amount: 30 },
+      { type: 'stg44', x: 300, y: 240 },
+      { type: 'medkit', x: 660, y: 290 }
+    ]
   }
 };
-const MAP_ORDER = ['yard', 'suburb'];
+const MAP_ORDER = ['yard', 'suburb', 'port'];
 
 /* выбранная карта: поля копируются в один объект MAP_DEF */
 const MAP_DEF = {};
@@ -1399,7 +1542,7 @@ const PROP_BUILDERS = {
 };
 
 /* ---------- уровень ---------- */
-const LEVEL = { solids: [], props: [], built: false, key: '' };
+const LEVEL = { solids: [], water: [], dock: [], props: [], built: false, key: '' };
 
 function clearWorld() {
   while (WORLD.children.length) {
@@ -1410,6 +1553,8 @@ function clearWorld() {
   }
   clearLights();
   LEVEL.solids.length = 0;
+  LEVEL.water.length = 0;
+  LEVEL.dock.length = 0;
   LEVEL.props.length = 0;
 }
 
@@ -1475,6 +1620,12 @@ function buildMap() {
     const g = fn(p);
     g.position.set(wx(p.x + p.w / 2), 0, wz(p.y + p.h / 2));
     WORLD.add(g);
+    /* зоны воды и настилов над водой (порт) */
+    const z = g.userData.zone;
+    if (z) {
+      if (z.water) LEVEL.water.push(z.water);
+      if (z.walk) LEVEL.dock.push(z.walk);
+    }
     /* здания считают коллизию сами, дорожные декали её не имеют */
     if (!g.userData.ownSolid && !g.userData.noSolid && p.solid !== false) {
       LEVEL.solids.push({ x: p.x, y: p.y, w: p.w, h: p.h });
@@ -1987,6 +2138,476 @@ Object.assign(PROP_BUILDERS, {
 });
 
 /* ============================================================
+   ПОРТ: вода, причальная стенка, пирсы, сходня, баржа,
+   портовый кран, КПП и малый склад.
+   Вода непроходима: LEVEL.water + LEVEL.dock (настилы над водой).
+   Все координаты — в единицах карты.
+   ============================================================ */
+
+/* ---------- море: своя текстура (cvTex осветляет, море должно быть глубоким) ---------- */
+let SEA_TEX = null;
+function seaTex() {
+  if (SEA_TEX) return SEA_TEX;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2a4652'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 70; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = rand(16, 60);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(96,140,152,' + rand(.05, .12).toFixed(2) + ')');
+    gr.addColorStop(1, 'rgba(96,140,152,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 240; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, w = rand(8, 30);
+    g.strokeStyle = 'rgba(176,206,214,' + rand(.04, .14).toFixed(2) + ')';
+    g.lineWidth = rand(1, 2.2);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + w * .5, y - rand(1, 4), x + w, y);
+    g.stroke();
+  }
+  for (let i = 0; i < 44; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256;
+    g.fillStyle = 'rgba(8,26,36,' + rand(.06, .18).toFixed(2) + ')';
+    g.beginPath(); g.ellipse(x, y, rand(6, 26), rand(2, 7), 0, 0, Math.PI * 2); g.fill();
+  }
+  SEA_TEX = new THREE.CanvasTexture(c);
+  SEA_TEX.wrapS = SEA_TEX.wrapT = THREE.RepeatWrapping;
+  SEA_TEX.anisotropy = 4;
+  SEA_TEX.encoding = THREE.sRGBEncoding;
+  return SEA_TEX;
+}
+function seaMat(p) {
+  const t = seaTex().clone();
+  t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(Math.max(1, Math.round(p.w * S / 460)), Math.max(1, Math.round(p.h * S / 460)));
+  return new THREE.MeshStandardMaterial({
+    map: t, color: 0xcfe0e4, roughness: .26, metalness: .3, dithering: true
+  });
+}
+
+/* ---------- табличка с надписью ---------- */
+function labelTex(text, bg, fg, wide) {
+  const c = document.createElement('canvas');
+  c.width = wide ? 512 : 256;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = fg; g.lineWidth = 7; g.strokeRect(7, 7, c.width - 14, 114);
+  g.fillStyle = fg;
+  g.font = 'bold ' + (wide ? 76 : 84) + 'px Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, c.width / 2, 70);
+  const t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = 4;
+  return t;
+}
+function signPlane(text, wcm, hcm, bg, fg, wide) {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(wcm, hcm),
+    new THREE.MeshStandardMaterial({
+      map: labelTex(text, bg, fg, wide), roughness: .7, metalness: .05,
+      emissive: new THREE.Color(bg), emissiveIntensity: .18, dithering: true
+    })
+  );
+  return m;
+}
+
+/* ---------- ВОДА (нет коллизии, но блокирует проход) ---------- */
+function propWater(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), seaMat(p));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 4;
+  g.add(mesh);
+  g.userData.noSolid = true;
+  g.userData.zone = { water: { x: p.x, y: p.y, w: p.w, h: p.h } };
+  return g;
+}
+
+/* ---------- ПРИЧАЛЬНАЯ СТЕНКА: бетонный парапет, перила, тумбы ---------- */
+function propQuay(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S;
+  const alongX = w >= d, len = alongX ? w : d, thick = alongX ? d : w;
+  const concM = mat('concrete', 0xb0aa9c, .95, 0, 2, 1.4);
+  const concM2 = mat('concrete', 0x9c9588, .96, 0, 1, 2);
+  const steelM = mat('metal', 0x5c666e, .55, .5);
+  const H = 74;
+  g.add(box(alongX ? len : thick, H, alongX ? thick : len, concM, 0, H / 2, 0));
+  g.add(box(alongX ? len : thick + 8, 12, alongX ? thick + 8 : len, concM2, 0, H + 6, 0));
+  /* стойки и поручень */
+  const n = Math.max(2, Math.round(len / 96));
+  for (let i = 0; i < n; i++) {
+    const t = -len / 2 + (i + .5) * (len / n);
+    g.add(box(7, 64, 7, steelM, alongX ? t : 0, H + 12 + 32, alongX ? 0 : t));
+  }
+  g.add(box(alongX ? len : 6, 6, alongX ? 6 : len, steelM, 0, H + 78, 0));
+  /* причальные тумбы у воды */
+  const nb = Math.max(1, Math.round(len / 150));
+  for (let i = 0; i < nb; i++) {
+    const t = -len / 2 + (i + .5) * (len / nb);
+    const bx = alongX ? t : 0, bz = alongX ? 0 : t;
+    g.add(cyl(13, 30, mat('metal', 0x3a4248, .6, .5), bx, 15, bz, 12));
+    g.add(cyl(17, 8, mat('metal', 0x2a3036, .6, .5), bx, 34, bz, 12));
+  }
+  return g;
+}
+
+/* ---------- ПИРС: дощатый настил на сваях ---------- */
+function propPier(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S;
+  const plankM = mat('plank', 0x9c7c54, .9, 0,
+    Math.max(1, Math.round(w / 110)), Math.max(1, Math.round(d / 110)));
+  const darkM = mat('wood', 0x6a4e30, .92);
+  const steelM = mat('metal', 0x5c666e, .55, .5);
+  const DH = 12;
+  g.add(box(w, DH, d, plankM, 0, DH / 2 + 2, 0));
+  /* сваи */
+  const nx = Math.max(2, Math.round(w / 80)), nz = Math.max(3, Math.round(d / 80));
+  for (let i = 0; i < nx; i++) {
+    const x = -w / 2 + 8 + i * ((w - 16) / Math.max(1, nx - 1));
+    for (let j = 0; j < nz; j++) {
+      const z = -d / 2 + 8 + j * ((d - 16) / Math.max(1, nz - 1));
+      g.add(cyl(7, 130, darkM, x, -50, z, 8));
+    }
+  }
+  /* бордюр по бортам и тумбы */
+  const alongX = w >= d;
+  for (const s of [-1, 1]) {
+    if (alongX) g.add(box(w, 9, 7, darkM, 0, 16, s * (d / 2 - 4)));
+    else g.add(box(7, 9, d, darkM, s * (w / 2 - 4), 16, 0));
+  }
+  const nb = Math.max(2, Math.round((alongX ? w : d) / 130));
+  for (let i = 0; i < nb; i++) {
+    const t = -(alongX ? w : d) / 2 + (i + .5) * ((alongX ? w : d) / nb);
+    const bx = alongX ? t : (w / 2 - 10), bz = alongX ? (d / 2 - 10) : t;
+    g.add(cyl(11, 26, mat('metal', 0x3a4248, .6, .5), bx, 13, bz, 12));
+  }
+  g.add(box(w / 2, 10, 10, steelM, 0, 30, -(d / 2 - 6)));   /* кнехт-балка */
+  g.userData.noSolid = true;
+  g.userData.zone = { walk: { x: p.x, y: p.y, w: p.w, h: p.h } };
+  return g;
+}
+
+/* ---------- СХОДНЯ: мостки между пирсом и баржей ---------- */
+function propGangway(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S;
+  const plankM = mat('plank', 0xb08a5c, .88);
+  const steelM = mat('metal', 0x5c666e, .55, .5);
+  g.add(box(w, 10, d, plankM, 0, 7, 0));
+  for (let i = 0; i < 6; i++) {
+    g.add(box(6, 4, d, mat('wood', 0x6a4e30, .9), -w / 2 + 8 + i * ((w - 16) / 5), 12, 0));
+  }
+  for (const s of [-1, 1]) {
+    g.add(box(w, 5, 5, steelM, 0, 62, s * (d / 2 - 4)));
+    g.add(box(5, 58, 5, steelM, -w / 2 + 5, 34, s * (d / 2 - 4)));
+    g.add(box(5, 58, 5, steelM, w / 2 - 5, 34, s * (d / 2 - 4)));
+  }
+  g.userData.noSolid = true;
+  g.userData.zone = { walk: { x: p.x, y: p.y, w: p.w, h: p.h } };
+  return g;
+}
+
+/* ---------- БАРЖА: палуба проходима, надстройка — нет ---------- */
+function propShip(p) {
+  const g = new THREE.Group();
+  const w = p.w * S, d = p.h * S;
+  const hullM = mat('rust', 0x9a4030, .85, .3);
+  const hullM2 = mat('metal', 0x2f3a42, .7, .45);
+  const deckM = mat('plank', 0x8a7248, .9, 0, 2, 3);
+  const steelM = mat('metal', 0x5c666e, .55, .5);
+  const whiteM = mat(null, 0xdfe2dc, .65);
+  const BH = 64;
+
+  /* борта */
+  g.add(box(w, BH, 10, hullM, 0, BH / 2 + 6, -(d / 2 - 5)));
+  g.add(box(w, BH, 10, hullM, 0, BH / 2 + 6, (d / 2 - 5)));
+  g.add(box(10, BH, d, hullM, -(w / 2 - 5), BH / 2 + 6, 0));
+  g.add(box(10, BH, d, hullM, (w / 2 - 5), BH / 2 + 6, 0));
+  /* палуба */
+  g.add(box(w - 12, 10, d - 12, deckM, 0, 11, 0));
+  /* планширь */
+  g.add(box(w + 4, 7, 14, hullM2, 0, BH + 10, -(d / 2 - 5)));
+  g.add(box(w + 4, 7, 14, hullM2, 0, BH + 10, (d / 2 - 5)));
+  g.add(box(14, 7, d, hullM2, -(w / 2 - 5), BH + 10, 0));
+  g.add(box(14, 7, d, hullM2, (w / 2 - 5), BH + 10, 0));
+
+  /* надстройка (кормовая рубка) — коллизия */
+  const cw = 74, cd = 58, cz = d / 2 - 12 - cd / 2;
+  g.add(box(cw, 130, cd, whiteM, 0, 65 + 16, cz));
+  g.add(box(cw + 12, 10, cd + 12, hullM2, 0, 132 + 16, cz));
+  g.add(box(cw - 22, 34, 4, mat(null, 0x2c3f4a, .3, .5), 0, 90 + 16, cz - cd / 2));
+  g.add(box(4, 34, cd - 22, mat(null, 0x2c3f4a, .3, .5), cw / 2, 90 + 16, cz));
+  g.add(cyl(24, 26, MAT_EMIT(0xffe0a0, 1.4), 0, 158 + 16, cz, 12));
+  const cab = glow(0xffd090, 220, .5); cab.position.set(0, 170, cz); g.add(cab);
+  solidBox(p.x + p.w / 2 - cw / (2 * S), p.y + p.h / 2 + cz / S - cd / (2 * S), cw / S, cd / S);
+
+  /* мачта с ходовым огнём */
+  g.add(cyl(4, 260, steelM, -cw / 2 - 8, 130 + 16, cz, 8));
+  g.add(box(10, 18, 10, MAT_EMIT(0xff5a3a, 1.6), -cw / 2 - 8, 268 + 16, cz));
+
+  /* груз на палубе */
+  g.add(box(96, 150, 60, mat('rust', 0x2f7a96, .85, .3), -18, 91, -d / 2 + 60));
+  g.add(box(70, 44, 52, mat('wood', 0xb08654, .9), 22, 38, -d / 2 + 96));
+  g.add(box(46, 30, 40, mat('wood', 0x8a6038, .9), 30, 31, -d / 2 + 44));
+
+  g.userData.noSolid = true;
+  g.userData.zone = { walk: { x: p.x + 10, y: p.y + 10, w: p.w - 20, h: p.h - 20 } };
+  return g;
+}
+
+/* ---------- ПОРТОВЫЙ КРАН ---------- */
+function propCrane(p) {
+  const g = new THREE.Group();
+  const steelM = mat('metal', 0xd9a529, .48, .5);
+  const darkM = mat('metal', 0x4e5860, .6, .45);
+  const w = p.w * S, d = p.h * S;
+  const TH = 740;
+  const legOff = Math.min(w, d) / 2 - 10;
+  for (const c of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    g.add(box(15, TH, 15, steelM, c[0] * legOff, TH / 2, c[1] * legOff));
+  }
+  for (let i = 1; i <= 3; i++) {
+    const y = TH * i / 3.4;
+    g.add(box(legOff * 2 + 15, 7, 7, darkM, 0, y, -legOff));
+    g.add(box(legOff * 2 + 15, 7, 7, darkM, 0, y, legOff));
+    g.add(box(7, 7, legOff * 2 + 15, darkM, -legOff, y, 0));
+    g.add(box(7, 7, legOff * 2 + 15, darkM, legOff, y, 0));
+  }
+  g.add(box(legOff * 2 + 26, 20, legOff * 2 + 26, steelM, 0, TH + 10, 0));
+
+  /* поворотная стрела */
+  const jib = new THREE.Group();
+  jib.position.y = TH + 20;
+  jib.rotation.y = p.dir || 0;
+  const JL = 640, ang = 0.20;
+  const arm = box(JL, 14, 20, steelM, Math.cos(ang) * JL / 2, Math.sin(ang) * JL / 2 + 8, 0);
+  arm.rotation.z = ang;
+  jib.add(arm);
+  jib.add(box(150, 56, 70, darkM, -110, 6, 0));                       /* противовес */
+  jib.add(box(84, 88, 84, steelM, 26, 52, 0));                        /* кабина */
+  jib.add(box(60, 30, 4, mat(null, 0x2c3f4a, .3, .5), 26, 62, -42));
+  const tipX = Math.cos(ang) * JL - 12, tipY = Math.sin(ang) * JL + 8;
+  jib.add(cyl(2, 230, darkM, tipX, tipY + 8, 0, 8));                  /* трос */
+  jib.add(box(20, 14, 20, darkM, tipX, tipY - 112, 0));               /* крюк */
+  /* оттяжки к оголовку */
+  jib.add(box(8, 210, 8, darkM, 40, 200, 0));
+  g.add(jib);
+  const hp = glow(0xffe0a0, 190, .4); hp.position.set(0, TH + 60, 0); g.add(hp);
+  return g;
+}
+
+/* ---------- КПП: будка, шлагбаум поперёк дороги, посты, забор ----------
+   p.roadY0/p.roadY1 — кромки дороги, p.gateX — ось шлагбаума,
+   p.booth = [x0,y0,x1,y1] — будка охраны (в единицах карты). */
+function propCheckpoint(p) {
+  const g = new THREE.Group();
+  const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+  const mx = v => (v - cx) * S, mz = v => (v - cy) * S;
+  g.userData.ownSolid = true;
+
+  const wallM = mat('plaster', 0xcfc8b4, .93, 0, 2, 1.6);
+  const plinthM = mat('concrete', 0xa8a292, .96, 0, 1, 2);
+  const roofM = mat('metal', 0x5a6a5e, .7, .35, 3, 2);
+  const darkM = mat(null, 0x2c3f4a, .3, .45);
+  const whiteM = mat(null, 0xe4e6de, .6);
+  const redM = mat(null, 0xc2402c, .7);
+  const steelM = mat('metal', 0x5c666e, .55, .5);
+
+  const roadY0 = p.roadY0, roadY1 = p.roadY1, gateX = p.gateX;
+  const B = p.booth;
+  const bmx = (B[0] + B[2]) / 2, bmy = (B[1] + B[3]) / 2;
+
+  /* будка охраны */
+  g.add(box((B[2] - B[0]) * S, 26, (B[3] - B[1]) * S, plinthM, mx(bmx), 13, mz(bmy)));
+  g.add(box((B[2] - B[0]) * S, 240, (B[3] - B[1]) * S, wallM, mx(bmx), 26 + 120, mz(bmy)));
+  /* окно к дороге, дверь, крыша с козырьком */
+  g.add(box((B[2] - B[0]) * S - 20, 88, 6, darkM, mx(bmx), 176, mz(B[3]) + 3));
+  g.add(box((B[2] - B[0]) * S - 12, 12, 10, whiteM, mx(bmx), 126, mz(B[3]) + 5));
+  g.add(box(44, 168, 6, mat('wood', 0x6a5232, .88), mx(B[2]) - 32, 84, mz(B[3]) + 4));
+  g.add(box((B[2] - B[0]) * S + 30, 12, (B[3] - B[1]) * S + 30, roofM, mx(bmx), 274, mz(bmy)));
+  g.add(box(48, 14, 32, MAT_EMIT(0xffe2a6, 1.6), mx(bmx), 262, mz(B[3]) + 24));
+  const bl = glow(0xffd08a, 280, .55); bl.position.set(mx(bmx), 250, mz(B[3]) + 28); g.add(bl);
+  solidBox(B[0], B[1], B[2] - B[0], B[3] - B[1]);
+
+  /* вывеска КПП с обеих сторон будки */
+  const signS = signPlane('КПП', 150, 46, '#1d2b36', '#e8e2cc');
+  signS.position.set(mx(bmx), 302, mz(B[3]) + 4);
+  g.add(signS);
+  const signN = signPlane('КПП', 150, 46, '#1d2b36', '#e8e2cc');
+  signN.position.set(mx(bmx), 302, mz(B[1]) - 4);
+  signN.rotation.y = Math.PI;
+  g.add(signN);
+
+  /* большой щит «КПП» на стойках у дороги */
+  const boardX = B[2] + 34, boardY = B[3] + 6;
+  for (const dx of [-58, 58]) {
+    g.add(box(11, 250, 11, steelM, mx(boardX + dx / S), 125, mz(boardY)));
+    solidBox(boardX + dx / S - 5, boardY - 5, 11, 11);
+  }
+  const board = signPlane('КПП', 190, 62, '#14202a', '#f0e8cc');
+  board.position.set(mx(boardX), 226, mz(boardY) + 2);
+  g.add(board);
+
+  /* столбы шлагбаума по обеим кромкам дороги */
+  const postN = [gateX, roadY0 + 7], postS = [gateX, roadY1 - 7];
+  [postN, postS].forEach(pt => {
+    g.add(box(26, 236, 26, plinthM, mx(pt[0]), 118, mz(pt[1])));
+    g.add(box(34, 14, 34, steelM, mx(pt[0]), 242, mz(pt[1])));
+    g.add(box(11, 20, 11, MAT_EMIT(0xffcf6a, 1.5), mx(pt[0]), 260, mz(pt[1])));
+    solidBox(pt[0] - 13, pt[1] - 13, 26, 26);
+  });
+
+  /* штанга поднята: ось у северного столба, тянется на юг */
+  const boom = new THREE.Group();
+  boom.position.set(mx(postN[0]), 210, mz(postN[1]));
+  boom.rotation.x = -0.92;
+  const armLen = (roadY1 - roadY0 - 16) * S;
+  boom.add(box(15, 15, armLen, whiteM, 0, 0, armLen / 2));
+  const stripes = Math.max(3, Math.round(armLen / 46));
+  for (let i = 0; i < stripes; i++) {
+    boom.add(box(17, 17, 24, i % 2 ? whiteM : redM, 0, 0, 22 + i * (armLen / stripes)));
+  }
+  g.add(boom);
+  /* противовес штанги */
+  g.add(box(20, 20, 44, steelM, mx(postN[0]), 210, mz(postN[1]) - 24));
+
+  /* бетонные блоки у постов */
+  g.add(box(32, 78, 28, plinthM, mx(gateX + 34), 39, mz(roadY1 + 4)));
+  g.add(box(32, 78, 28, plinthM, mx(gateX - 34), 39, mz(roadY0 - 4)));
+
+  /* забор-крылья по краям пункта (только севернее дороги) */
+  const wingLen = Math.max(20, roadY0 - p.y - 12);
+  [[p.x + 2, p.y + 10], [p.x + p.w - 8, p.y + 10]].forEach(f => {
+    g.add(box(6, 168, wingLen * S, steelM, mx(f[0] + 3), 84, mz(f[1]) + wingLen * S / 2));
+    solidBox(f[0], f[1], 6, wingLen);
+  });
+  /* поперечный забор сзади будки */
+  g.add(box((p.w - 24) * S, 168, 6, steelM, mx(cx), 84, mz(p.y + 6)));
+  solidBox(p.x + 12, p.y + 3, p.w - 24, 6);
+  return g;
+}
+
+/* ---------- МАЛЫЙ СКЛАД (можно войти): ворота на юг, дверь на север ---------- */
+function propDepot(p) {
+  const g = new THREE.Group();
+  const X0 = p.x, Y0 = p.y, W = p.w, D = p.h;
+  const cx = X0 + W / 2, cy = Y0 + D / 2;
+  const T = 20, H = 330;
+  g.userData.ownSolid = true;
+
+  const brickM = mat('brick', 0xb07a48, .94, 0, 2.2, 1.5);
+  const brickM2 = mat('brick', 0x9c6a3e, .95, 0, 1.6, 1.4);
+  const concM = mat('concrete', 0xb2aa98, .96, 0, 1.2, 2);
+  const steelM = mat('metal', 0x5a646c, .6, .5);
+  const roofM = mat('metal', 0x7d8a80, .7, .35, 3, 3);
+  const floorM = mat('concrete', 0x8d8a82, .97, 0, 5, 5);
+  const woodM = mat('wood', 0x8a6038, .9);
+
+  const gateX0 = cx - 60, gateX1 = cx + 60;   /* ворота в южной стене */
+  const doorX0 = cx - 42, doorX1 = cx + 42;   /* дверь в северной */
+
+  function seg(x0, y0, x1, y1) {
+    const wcm = (x1 - x0) * S, dcm = (y1 - y0) * S;
+    const px = ((x0 + x1) / 2 - cx) * S, pz = ((y0 + y1) / 2 - cy) * S;
+    g.add(box(wcm, H, dcm, brickM, px, H / 2, pz));
+    g.add(box(wcm + 8, 40, dcm + 8, concM, px, 20, pz));
+    g.add(box(wcm + 10, 12, dcm + 10, concM, px, H + 6, pz));
+    solidBox(x0, y0, x1 - x0, y1 - y0);
+  }
+  /* западная и восточная стены целиком */
+  seg(X0, Y0, X0 + T, Y0 + D);
+  seg(X0 + W - T, Y0, X0 + W, Y0 + D);
+  /* северная стена с дверью */
+  seg(X0, Y0, doorX0, Y0 + T);
+  seg(doorX1, Y0, X0 + W, Y0 + T);
+  /* южная стена с воротами */
+  seg(X0, Y0 + D - T, gateX0, Y0 + D);
+  seg(gateX1, Y0 + D - T, X0 + W, Y0 + D);
+
+  /* угловые столбы */
+  [[X0 + 12, Y0 + 12], [X0 + W - 12, Y0 + 12], [X0 + 12, Y0 + D - 12], [X0 + W - 12, Y0 + D - 12]]
+    .forEach(c => g.add(box(30, H + 16, 30, concM, (c[0] - cx) * S, (H + 16) / 2, (c[1] - cy) * S)));
+
+  /* пол, крыша, балка над воротами */
+  g.add(box((W - 2 * T + 8) * S, 4, (D - 2 * T + 8) * S, floorM, 0, 2, 0));
+  g.add(gableRoof(W * S, D * S, 118, H, roofM, brickM2, 22));
+  g.add(box((gateX1 - gateX0) * S + 16, 22, 22, steelM, (cx - cx) * S, H - 26, (Y0 + D - T / 2 - cy) * S));
+  g.add(box((gateX1 - gateX0) * S, 46, 10, mat('metal', 0x8a949c, .55, .5),
+    (cx - cx) * S, H - 66, (Y0 + D - T / 2 - cy) * S));
+
+  /* дверное полотно у северного проёма */
+  g.add(box(8, 190, (doorX1 - doorX0) * S - 8, mat('wood', 0x6a4e2e, .88),
+    (doorX0 - cx) * S - 4, 96, (Y0 + T / 2 - cy) * S));
+
+  /* окна по длинным стенам */
+  addWallWindow(g, 'E', (X0 + W - cx) * S, (cy - 30 - cy) * S, 200, 70, 96, concM, mat(null, 0x2c3f4a, .3, .55));
+  addWallWindow(g, 'E', (X0 + W - cx) * S, (cy + 40 - cy) * S, 200, 70, 96, concM, MAT_EMIT(0xffd27a, 1.1));
+  addWallWindow(g, 'W', (X0 - cx) * S, (cy - 20 - cy) * S, 200, 70, 96, concM, MAT_EMIT(0xffd27a, 1.1));
+
+  /* стеллажи и ящики внутри */
+  const shM = mat('metal', 0x8a96a2, .6, .55);
+  /* стеллаж: стойки, три полки, коробки */
+  function rack(x0, y0, rw, rd, hh) {
+    const W = rw * S, D = rd * S, px = (x0 + rw / 2 - cx) * S, pz = (y0 + rd / 2 - cy) * S;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      g.add(box(9, hh, 9, shM, px + sx * (W / 2 - 5), hh / 2, pz + sz * (D / 2 - 5)));
+    }
+    const cols = [0xd06a3a, 0x3aa86a, 0xd8b040, 0xb04070, 0x9a8a6a];
+    for (let i = 0; i < 3; i++) {
+      const yy = 54 + i * (hh - 70) / 2;
+      g.add(box(W, 7, D, shM, px, yy, pz));
+      /* пара коробок с промежутком, чтобы полка читалась как стеллаж */
+      for (let j = 0; j < 2; j++) {
+        const bh = 22 + ((i + j) % 2) * 12;
+        const cc = cols[(i * 2 + j) % cols.length];
+        g.add(box(W - 26, bh, D * 0.42, mat('wood', cc, .9), px, yy + 4 + bh / 2,
+          pz + (j ? 1 : -1) * D * 0.25));
+      }
+    }
+    solidBox(x0, y0, rw, rd);
+  }
+  rack(X0 + T + 4, Y0 + T + 6, 18, 56, 210);
+  rack(X0 + W - T - 22, Y0 + T + 6, 18, 56, 210);
+  rack(X0 + T + 4, Y0 + T + 62, 18, 54, 210);
+  g.add(box(34 * S, 90, 34 * S, woodM, (X0 + T + 22 - cx) * S, 45, (Y0 + D - T - 24 - cy) * S));
+  solidBox(X0 + T + 5, Y0 + D - T - 41, 34, 34);
+  const brl = [mat('metal', 0xd06a30, .75, .3), mat('metal', 0x8a3e1e, .7, .4)];
+  const bx = (X0 + W - T - 32 - cx) * S, bz = (Y0 + D - T - 30 - cy) * S;
+  g.add(cyl(16, 106, brl[0], bx, 53, bz, 12));
+  g.add(cyl(17, 8, brl[1], bx, 82, bz, 12));
+  g.add(cyl(17, 8, brl[1], bx, 24, bz, 12));
+  solidBox(X0 + W - T - 48, Y0 + D - T - 46, 32, 32);
+
+  /* подвесные лампы */
+  [[0.32, 0.42], [0.68, 0.62]].forEach(u => {
+    const lx = (X0 + W * u[0] - cx) * S, lz = (Y0 + D * u[1] - cy) * S;
+    g.add(cyl(2.5, 120, steelM, lx, H + 60, lz, 8));
+    g.add(box(42, 16, 42, MAT_EMIT(0xffdca0, 1.7), lx, H - 8, lz));
+    const gl = glow(0xffcf90, 190, .5); gl.position.set(lx, H - 22, lz); g.add(gl);
+  });
+
+  /* вывеска над воротами */
+  const sign = signPlane('МАЛЫЙ СКЛАД', 320, 54, '#26313a', '#e6ddc2', true);
+  sign.position.set(0, H - 56, (Y0 + D - cy) * S + 8);
+  g.add(sign);
+  return g;
+}
+
+Object.assign(PROP_BUILDERS, {
+  water: propWater, quay: propQuay, pier: propPier, gangway: propGangway,
+  ship: propShip, crane: propCrane, checkpoint: propCheckpoint, depot: propDepot
+});
+
+/* ============================================================
    ИГРОК: движение, столкновения, оружие, эффекты, способности
    ============================================================ */
 
@@ -2016,6 +2637,19 @@ function circleRect(cx, cy, r, R) {
 function solidAt(x, y, r) {
   const sol = LEVEL.solids;
   for (let i = 0; i < sol.length; i++) if (circleRect(x, y, r, sol[i])) return sol[i];
+  /* вода: непроходима, кроме настилов (пирсы, сходни, палуба баржи) */
+  const wat = LEVEL.water;
+  if (wat.length) {
+    for (let i = 0; i < wat.length; i++) {
+      if (!circleRect(x, y, r, wat[i])) continue;
+      let onDeck = false;
+      const dock = LEVEL.dock;
+      for (let j = 0; j < dock.length; j++) {
+        if (circleRect(x, y, r * 0.4, dock[j])) { onDeck = true; break; }
+      }
+      if (!onDeck) return wat[i];
+    }
+  }
   return null;
 }
 function movePlayer(dx, dy) {
@@ -3748,7 +4382,7 @@ window.__DBG = {
   MATCH: MATCH, PLAYER: PLAYER, BOTS: BOTS, ENEMIES: ENEMIES, PICKUPS: PICKUPS,
   LEVEL: LEVEL, WEAPONS: WEAPONS, CLASSES: CLASSES, GAME_CFG: GAME_CFG, MAP_DEF: MAP_DEF,
   MAPS: MAPS, MAP_ORDER: MAP_ORDER, selectMap: selectMap, applyMap: applyMap, buildMap: buildMap, placeLoot: placeLoot,
-  teamSpawnPoint: teamSpawnPoint, spawnYaw: spawnYaw,
+  teamSpawnPoint: teamSpawnPoint, spawnYaw: spawnYaw, solidAt: solidAt,
   STATS: STATS, camera: camera, scene: scene, renderer: renderer,
   MORTARS: MORTARS, SHELLS: SHELLS, GRENADES: GRENADES,
   startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon,
