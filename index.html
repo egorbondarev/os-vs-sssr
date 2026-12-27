@@ -2652,9 +2652,9 @@ Object.assign(PROP_BUILDERS, {
 
 const FLAGS = [];
 const FLAG_CFG = {
-  captureTime: 1.2,   // секунд удержания для захвата одного флага
-  penalty: 10,        // столько очков снимается с противника за флаг
-  respawn: 9,         // секунд до возврата захваченного флага
+  captureTime: 1.2,   // секунд в зоне, чтобы захватить флаг
+  penalty: 10,        // столько очков снимается с противника за захват
+  lock: 5,            // секунд после захвата, пока флаг нельзя перехватить
   radius: 46,         // радиус зоны захвата, единиц карты
   contest: 0.85       // скорость отката прогресса, когда точка оспаривается
 };
@@ -2859,11 +2859,11 @@ function makeFlag(type, spot, id) {
   WORLD.add(g);
 
   return {
-    id: id, type: type, owner: type === 'peace' ? null : type,
+    id: id, type: type, home: type, owner: type === 'peace' ? null : type,
     label: FLAG_LABEL[type], title: FLAG_TITLE[type],
     x: spot.x, y: spot.y, r: spot.r || FLAG_CFG.radius,
     vias: spot.vias || null,
-    ready: true, cd: 0, prog: { ussr: 0, axis: 0 },
+    lock: 0, prog: { ussr: 0, axis: 0 },
     mesh: g, cloth: cloth, geo: geo, baseArr: baseArr, cw: CW,
     glow: gl, ring: ring, disc: disc, marker: marker, color: col, phase: Math.random() * 6.28
   };
@@ -2884,20 +2884,34 @@ function buildFlags() {
 
 function resetFlags() {
   for (const f of FLAGS) {
-    f.ready = true; f.cd = 0;
+    f.owner = f.home === 'peace' ? null : f.home;
+    f.lock = 0;
     f.prog.ussr = 0; f.prog.axis = 0;
-    f.cloth.visible = true;
-    f.glow.material.opacity = .32;
-    if (f.marker) { f.marker.material.color.setHex(0xffffff); f.marker.material.opacity = .92; }
+    applyFlagVisual(f);
   }
 }
 
-/* ---------------- захват ---------------- */
+/* ---------------- захват и перехват ---------------- */
 function canCaptureType(f, team) {
-  if (f.type === 'peace') return true;
-  return f.owner !== team;
+  return f.owner !== team;      /* ничей флаг (owner null) может взять любая команда */
 }
-function canCapture(f, team) { return f.ready && f.cd <= 0 && canCaptureType(f, team); }
+function canCapture(f, team) { return f.lock <= 0 && canCaptureType(f, team); }
+
+/* внешний вид флага по текущему владельцу */
+function applyFlagVisual(f) {
+  const vt = f.owner || 'peace';
+  f.cloth.material = flagClothMat(vt);
+  if (f.marker) {
+    f.marker.material.map = flagMarkerTex(vt);
+    f.marker.material.needsUpdate = true;
+  }
+  const col = FLAG_COLOR[vt];
+  f.glow.material.color.setHex(col);
+  f.ring.material.color.setHex(col);
+  f.disc.material.color.setHex(col);
+  f.color = col;
+  f.title = FLAG_TITLE[vt];
+}
 
 /* ---------------- навигация ботов к флагам: поле дистанций (BFS) ---------------- */
 const NAV_NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -2999,39 +3013,39 @@ function flagNavPoint(e, f) {
 }
 
 function captureFlag(f, team) {
-  if (MATCH.phase !== 'live' || !f.ready || f.cd > 0) return;
-  f.ready = false;
-  f.cd = FLAG_CFG.respawn;
+  if (MATCH.phase !== 'live' || f.lock > 0 || f.owner === team) return;
+  const prev = f.owner;
+  f.owner = team;
+  f.lock = FLAG_CFG.lock;
   f.prog.ussr = 0; f.prog.axis = 0;
-  f.cloth.visible = false;
-  f.glow.material.opacity = .05;
-  if (f.marker) { f.marker.material.color.setHex(0x8a94a0); f.marker.material.opacity = .3; }
-  spawnSpark(wx(f.x), 300, wz(f.y), f.color, 14, 200);
+  applyFlagVisual(f);
+  spawnSpark(wx(f.x), 300, wz(f.y), f.color, 16, 220);
 
   const victim = team === 'ussr' ? 'axis' : 'ussr';
   MATCH.flagCaptures[team] = (MATCH.flagCaptures[team] || 0) + 1;
   MATCH.totalFlagCaptures[team] = (MATCH.totalFlagCaptures[team] || 0) + 1;
   MATCH.score[victim] = Math.max(0, MATCH.score[victim] - FLAG_CFG.penalty);
 
+  const name = f.label;                            /* домашнее имя: «флаг СССР» / «флаг ОСИ» / «мирный флаг» */
+  const Cap = name.charAt(0).toUpperCase() + name.slice(1);
   if (team === MATCH.team) {
     sfx.capture();
-    toast('Захвачен ' + f.label + ' · ' + TEAM_INFO[victim].name + ' −' + FLAG_CFG.penalty, 1800);
+    let msg;
+    if (f.home === team) msg = Cap + ' возвращён';                 /* вернули свой флаг */
+    else if (f.home === 'peace' && prev !== null) msg = 'Мирный флаг отбит';  /* перехватили у врага */
+    else msg = 'Захвачен ' + name;                                 /* взяли флаг противника */
+    toast(msg + ' · ' + TEAM_INFO[victim].name + ' −' + FLAG_CFG.penalty, 1900);
   } else {
     sfx.flagLost();
-    toast(TEAM_INFO[team].name + ' захватила ' + f.label + ' · ' + TEAM_INFO[victim].name + ' −' + FLAG_CFG.penalty, 2200);
+    let msg;
+    if (f.home === team) msg = TEAM_INFO[team].name + ' вернула свой флаг';
+    else if (prev === MATCH.team) msg = TEAM_INFO[team].name + ' перехватила ' + name;
+    else msg = TEAM_INFO[team].name + ' захватила ' + name;
+    toast(msg + ' · ' + TEAM_INFO[victim].name + ' −' + FLAG_CFG.penalty, 2200);
   }
   flashScore(victim);
   updateHud();
   if (MATCH.score[victim] <= 0) endRound(team);
-}
-
-function respawnFlag(f) {
-  f.ready = true;
-  f.cd = 0;
-  f.cloth.visible = true;
-  f.glow.material.opacity = .32;
-  if (f.marker) { f.marker.material.color.setHex(0xffffff); f.marker.material.opacity = .92; }
-  spawnSpark(wx(f.x), 280, wz(f.y), f.color, 8, 90);
 }
 
 /* ---------------- HUD захвата ---------------- */
@@ -3057,7 +3071,7 @@ let flagClock = 0;
 function updateFlags(dt) {
   flagClock += dt;
 
-  /* анимация полотнищ, свечение, кольца */
+  /* анимация полотнищ, свечение, кольца, маркеры */
   for (const f of FLAGS) {
     const pos = f.geo.attributes.position;
     const arr = pos.array, base = f.baseArr;
@@ -3069,42 +3083,54 @@ function updateFlags(dt) {
     }
     pos.needsUpdate = true;
     f.geo.computeVertexNormals();
-    if (f.glow) f.glow.material.opacity = f.ready ? (.28 + Math.sin(flagClock * 2 + f.phase) * .08) : .05;
-    if (f.ring) f.ring.material.opacity = f.ready ? (.26 + Math.max(f.prog.ussr, f.prog.axis) * .4) : .05;
-    if (f.disc) f.disc.material.opacity = f.ready ? (.06 + Math.max(f.prog.ussr, f.prog.axis) * .16) : .015;
-    if (f.marker && f.ready) f.marker.material.opacity = .84 + Math.sin(flagClock * 3 + f.phase) * .1;
+    const locked = f.lock > 0;
+    if (f.glow) f.glow.material.opacity = locked ? .1 : (.28 + Math.sin(flagClock * 2 + f.phase) * .08);
+    if (f.ring) f.ring.material.opacity = locked ? .1 : (.26 + Math.max(f.prog.ussr, f.prog.axis) * .4);
+    if (f.disc) f.disc.material.opacity = locked ? .03 : (.06 + Math.max(f.prog.ussr, f.prog.axis) * .16);
+    if (f.marker) f.marker.material.opacity = locked
+      ? (.35 + Math.sin(flagClock * 8 + f.phase) * .15)
+      : (.84 + Math.sin(flagClock * 3 + f.phase) * .1);
   }
 
   if (MATCH.phase !== 'live' || MATCH.paused) { renderFlagHud(null); return; }
 
+  const foe = MATCH.team === 'ussr' ? 'axis' : 'ussr';
   let view = null;
   for (const f of FLAGS) {
-    /* захваченный флаг «возвращается» */
-    if (f.cd > 0) {
-      f.cd -= dt;
-      if (f.cd <= 0) respawnFlag(f);
-      if (!view && PLAYER.respawnT <= 0 && canCaptureType(f, MATCH.team) &&
-        Math.hypot(f.x - PLAYER.x, f.y - PLAYER.y) <= f.r) {
-        view = {
-          name: f.title + ' · ВОЗВРАТ', prog: 1 - Math.max(0, f.cd) / FLAG_CFG.respawn,
-          contested: false, state: Math.ceil(Math.max(0, f.cd)) + ' с'
-        };
+    /* флаг только что захвачен: N секунд его нельзя перехватить */
+    if (f.lock > 0) {
+      f.lock -= dt;
+      if (f.lock <= 0) {
+        f.lock = 0;
+        f.prog.ussr = 0; f.prog.axis = 0;
+        spawnSpark(wx(f.x), 280, wz(f.y), f.color, 8, 90);
+      }
+      if (!view && PLAYER.respawnT <= 0 && Math.hypot(f.x - PLAYER.x, f.y - PLAYER.y) <= f.r) {
+        const left = Math.ceil(Math.max(0, f.lock));
+        view = f.owner === MATCH.team
+          ? { name: 'ВАШ ФЛАГ', prog: 1 - Math.max(0, f.lock) / FLAG_CFG.lock, contested: false, state: 'ЗАБЛОКИРОВАН · ' + left + ' с' }
+          : { name: 'ВОЗВРАТ: ' + FLAG_TITLE[f.home], prog: 1 - Math.max(0, f.lock) / FLAG_CFG.lock, contested: false, state: 'ЧЕРЕЗ ' + left + ' с' };
       }
       continue;
     }
-    if (!f.ready) continue;
 
-    /* кто стоит в зоне */
+    /* кто стоит в зоне: pres — все живые, cnt — те, кто может захватить флаг */
+    const pres = { ussr: 0, axis: 0 };
     const cnt = { ussr: 0, axis: 0 };
-    if (PLAYER.respawnT <= 0 && canCapture(f, MATCH.team) &&
-      Math.hypot(f.x - PLAYER.x, f.y - PLAYER.y) <= f.r) cnt[MATCH.team]++;
+    if (PLAYER.respawnT <= 0 && Math.hypot(f.x - PLAYER.x, f.y - PLAYER.y) <= f.r) {
+      pres[MATCH.team]++;
+      if (canCaptureType(f, MATCH.team)) cnt[MATCH.team]++;
+    }
     for (const e of ENEMIES) {
-      if (e.dead || !canCapture(f, e.team)) continue;
-      if (Math.hypot(f.x - e.x, f.y - e.y) <= f.r) cnt[e.team]++;
+      if (e.dead) continue;
+      if (Math.hypot(f.x - e.x, f.y - e.y) > f.r) continue;
+      pres[e.team]++;
+      if (canCaptureType(f, e.team)) cnt[e.team]++;
     }
 
-    const capt = TEAM_ORDER.filter(t => canCapture(f, t));
+    const capt = TEAM_ORDER.filter(t => canCaptureType(f, t));
     if (capt.length === 2) {
+      /* ничей флаг: обе команды могут его взять */
       const a = cnt.ussr > 0, b = cnt.axis > 0;
       const dec = dt * FLAG_CFG.contest / FLAG_CFG.captureTime;
       if (a && b) {
@@ -3119,25 +3145,40 @@ function updateFlags(dt) {
         f.prog.axis = Math.max(0, f.prog.axis - dec);
       }
     } else if (capt.length === 1) {
+      /* флаг принадлежит одной из команд: его может перехватить только противник,
+         но если в зоне стоит кто-то из владельцев — флаг защищён и прогресс не растёт */
       const t = capt[0];
-      if (cnt[t] > 0) f.prog[t] = Math.min(1, f.prog[t] + dt / FLAG_CFG.captureTime);
+      const own = t === 'ussr' ? 'axis' : 'ussr';
+      if (cnt[t] > 0 && pres[own] === 0) f.prog[t] = Math.min(1, f.prog[t] + dt / FLAG_CFG.captureTime);
       else f.prog[t] = Math.max(0, f.prog[t] - dt * FLAG_CFG.contest / FLAG_CFG.captureTime);
+      f.prog[own] = 0;
     }
 
     /* панель игрока — только когда сам игрок стоит в зоне флага */
     const pd = Math.hypot(f.x - PLAYER.x, f.y - PLAYER.y);
-    if (PLAYER.respawnT <= 0 && canCapture(f, MATCH.team) && pd <= f.r) {
-      const foe = MATCH.team === 'ussr' ? 'axis' : 'ussr';
-      const contested = cnt[foe] > 0;
-      const prog = f.prog[MATCH.team];
-      const v = {
-        name: 'ЗАХВАТ: ' + f.title, prog: prog, contested: contested,
-        state: contested ? 'ФЛАГ ОСПАРИВАЕТСЯ' : (prog > .02 ? Math.round(prog * 100) + '%' : 'УДЕРЖИВАЙТЕ ТОЧКУ')
-      };
-      if (!view || v.prog > view.prog || (contested && !view.contested)) view = v;
+    if (PLAYER.respawnT <= 0 && pd <= f.r) {
+      let v = null;
+      if (f.owner === MATCH.team) {
+        /* свой флаг: показываем, только если враг пытается его забрать */
+        if (cnt[foe] > 0) {
+          const prog = f.prog[foe];
+          v = { name: 'ЗАЩИТА: ' + f.title, prog: prog, contested: false,
+                state: prog > .02 ? ('ВРАГ ЗАХВАТЫВАЕТ · ' + Math.round(prog * 100) + '%') : 'ВРАГ В ЗОНЕ ФЛАГА' };
+        }
+      } else if (canCaptureType(f, MATCH.team)) {
+        const contested = capt.length === 2 && cnt[foe] > 0 && cnt[MATCH.team] > 0;
+        const prog = f.prog[MATCH.team];
+        const retake = f.home === MATCH.team;   /* враг забрал наш флаг — возвращаем */
+        v = {
+          name: (retake ? 'ВОЗВРАТ: ' + FLAG_TITLE[f.home] : 'ЗАХВАТ: ' + f.title),
+          prog: prog, contested: contested,
+          state: contested ? 'ФЛАГ ОСПАРИВАЕТСЯ' : (prog > .02 ? Math.round(prog * 100) + '%' : 'ЗАХВАТ…')
+        };
+      }
+      if (v && (!view || v.prog > view.prog || (v.contested && !view.contested))) view = v;
     }
 
-    /* флаг взят? */
+    /* флаг захвачен? */
     if (f.prog.ussr >= 1) captureFlag(f, 'ussr');
     else if (f.prog.axis >= 1) captureFlag(f, 'axis');
   }
@@ -4173,26 +4214,30 @@ function dropWeapon(o) {
 
 /* ---------- ИИ ботов ---------- */
 /* флаг-цель для бота в режиме «Захват флагов»:
-   часть ботов идёт на мирный флаг, остальные — на флаг противника */
+   часть ботов идёт на мирный флаг, остальные — на флаг противника.
+   Цель — любой флаг, которым команда бота ещё не владеет (его можно
+   захватить или вернуть, если враг его перехватил). */
 function botFlagObjective(e) {
   if (MATCH.mode !== 'ctf' || !FLAGS.length) return null;
-  const ready = [];
+  const cand = [];
   for (const f of FLAGS) {
-    if (!f.ready || f.cd > 0) continue;
     if (!canCaptureType(f, e.team)) continue;
-    ready.push(f);
+    cand.push(f);
   }
-  if (!ready.length) return null;
-  const nearest = list => {
+  if (!cand.length) return null;
+  /* если есть незаблокированные флаги — идём к ним, иначе ждём у заблокированного */
+  const open = cand.filter(f => f.lock <= 0);
+  const list = open.length ? open : cand;
+  const nearest = arr => {
     let best = null, bs = 1e9;
-    for (const f of list) {
+    for (const f of arr) {
       const sc = Math.hypot(f.x - e.x, f.y - e.y) + e.objSeed;
       if (sc < bs) { bs = sc; best = f; }
     }
     return best;
   };
-  const peace = ready.filter(f => f.type === 'peace');
-  const enemy = ready.filter(f => f.type !== 'peace');
+  const peace = list.filter(f => f.type === 'peace');
+  const enemy = list.filter(f => f.type !== 'peace');
   return e.prefPeace ? (nearest(peace) || nearest(enemy)) : (nearest(enemy) || nearest(peace));
 }
 
@@ -4219,7 +4264,7 @@ function updateBots(dt) {
     let flagObj = null, guard = null;
     if (MATCH.mode === 'ctf') {
       e.objT -= dt;
-      if (e.objT <= 0 || !e.objFlag || !e.objFlag.ready || !canCaptureType(e.objFlag, e.team)) {
+      if (e.objT <= 0 || !e.objFlag || !canCaptureType(e.objFlag, e.team)) {
         e.objFlag = botFlagObjective(e);
         e.objT = rand(1.6, 3.2);
       }
@@ -4838,8 +4883,8 @@ function renderTeamSelect() {
       (t === 'ussr' ? MAP_DEF.ussrNote : MAP_DEF.axisNote) + '. ';
     if (MATCH.mode === 'ctf') {
       hint.textContent = base + 'Режим «Захват флагов»: обнули счёт противника. На старте у каждой команды по ' +
-        GAME_CFG.targetScore + ' очков, каждый захваченный флаг отнимает ' + FLAG_CFG.penalty +
-        '. Флаги команд стоят на спавнах, мирный флаг — в центре карты. Раундов: ' + GAME_CFG.rounds + '.';
+        GAME_CFG.targetScore + ' очков, каждый захват флага отнимает ' + FLAG_CFG.penalty +
+        '. Флаги команд стоят на спавнах, мирный флаг — в центре карты; захваченный флаг можно перехватить обратно. Раундов: ' + GAME_CFG.rounds + '.';
     } else {
       hint.textContent = base + 'Цель раунда — ' +
         GAME_CFG.targetScore + ' очков (фраг = ' + GAME_CFG.pointsPerFrag + '). Раундов: ' + GAME_CFG.rounds + '.';
