@@ -203,6 +203,29 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
 .stats li span { color: var(--dim); }
 .stats li b { font-family: var(--cond); letter-spacing: .04em; }
 
+/* ---------------- захват флагов ---------------- */
+#capBox {
+  position: absolute; left: 50%; bottom: 146px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  min-width: 240px; padding: 9px 18px; border-radius: 11px;
+  background: rgba(6, 9, 13, .78); border: 1px solid var(--line);
+  backdrop-filter: blur(6px);
+}
+#capBox #capName { font-family: var(--cond); font-size: 13px; letter-spacing: .1em; color: var(--gold); }
+#capBox .cap-bar { width: 100%; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+#capBox .cap-bar > i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #c9963a, #ffe08a); transition: width .08s linear; }
+#capBox #capState { font-family: var(--cond); font-size: 11px; letter-spacing: .12em; color: var(--dim); }
+#capBox.contested #capName { color: var(--red); }
+#capBox.contested .cap-bar > i { background: linear-gradient(90deg, #a83a2c, #ff8a70); }
+.tb-score.hit { animation: scoreHit .6s ease; }
+@keyframes scoreHit {
+  0% { color: #ff9a80; transform: scale(1.3); }
+  60% { color: #ff9a80; transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.mode-pick .map-btn { align-items: center; }
+.mode-pick .mb-sub { flex-basis: 100%; }
+
 @media (max-width: 760px) {
   h1 { font-size: 44px; }
   .score-row { gap: 8px; padding: 6px 10px; }
@@ -237,7 +260,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
           <span class="sep"></span>
           <b class="timer" id="timer">10:00</b>
           <span class="sep"></span>
-          <span class="k">ЦЕЛЬ <b id="targetNum">500</b></span>
+          <span class="k"><span id="targetLabel">ЦЕЛЬ</span> <b id="targetNum">500</b></span>
         </div>
         <div class="team-block axis">
           <div class="tb-head"><span class="tb-score" id="scoreAxis">0</span><span class="tb-name">ОСЬ</span></div>
@@ -266,6 +289,12 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
         <div class="wepline"><span class="wn" id="weaponName">ТТ-33</span><span class="sub" id="ammoNum">8 / 16</span></div>
         <div class="weapons" id="weaponSlots"></div>
       </div>
+    </div>
+
+    <div id="capBox" class="hidden">
+      <span id="capName">ЗАХВАТ ФЛАГА</span>
+      <div class="cap-bar"><i id="capFill"></i></div>
+      <span id="capState">УДЕРЖИВАЙТЕ ТОЧКУ</span>
     </div>
 
     <div id="toast"></div>
@@ -307,9 +336,9 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
       </div>
     </div>
     <div class="menu-aside">
-      <span>РЕЖИМ · КОМАНДНЫЙ БОЙ</span>
+      <span id="menuModeName">РЕЖИМ · КОМАНДНЫЙ БОЙ</span>
       <span id="menuMapName">КАРТА · ПЕРЕУЛОК И СКЛАД</span>
-      <span>5 РАУНДОВ · 500 ОЧКОВ</span>
+      <span id="menuModeSub">5 РАУНДОВ · 500 ОЧКОВ</span>
     </div>
   </div>
 
@@ -331,6 +360,9 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
         </button>
       </div>
 
+      <p class="set-kicker">РЕЖИМ</p>
+      <div id="modePick" class="map-pick mode-pick"></div>
+
       <p class="set-kicker">КАРТА</p>
       <div id="mapPick" class="map-pick"></div>
 
@@ -346,7 +378,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
             <option value="15">15</option>
           </select>
         </label>
-        <label>Очки для победы
+        <label><span id="cfgTargetLabel">Очки для победы</span>
           <select id="cfgTarget">
             <option value="300">300</option>
             <option value="500" selected>500</option>
@@ -937,7 +969,7 @@ const MAPS = {
       /* --- КПП (спавн ОСИ) --- */
       { type: 'checkpoint', x: 800, y: 250, w: 130, h: 172, roadY0: 336, roadY1: 416, gateX: 890, booth: [806, 254, 872, 320] },
       { type: 'sandbag', x: 726, y: 300, w: 84, h: 32 },
-      { type: 'barrier', x: 930, y: 340, w: 26, h: 88 },
+      { type: 'barrier', x: 950, y: 340, w: 26, h: 88 },
       { type: 'sandbag', x: 940, y: 250, w: 36, h: 70 },
 
       /* --- краны --- */
@@ -945,7 +977,7 @@ const MAPS = {
       { type: 'crane', x: 660, y: 600, w: 44, h: 44, dir: 1.57 },
 
       /* --- восточный берег (за водой) --- */
-      { type: 'container', x: 640, y: 430, w: 120, h: 56 },
+      { type: 'container', x: 652, y: 430, w: 120, h: 56 },
       { type: 'container', x: 780, y: 430, w: 120, h: 56 },
       { type: 'crate', x: 640, y: 520, w: 46, h: 46 },
       { type: 'barrel', x: 720, y: 530, w: 34, h: 34 },
@@ -1635,6 +1667,9 @@ function buildMap() {
 
   /* свет по карте */
   (th.lamps || []).forEach(l => addPoint(l[0], l[1] * 3.0, l[2] * 2.4, wx(l[3]), l[4], wz(l[5])));
+
+  /* флаги режима «Захват флагов» */
+  buildFlags();
 
   LEVEL.built = true;
   LEVEL.key = def.key || '';
@@ -2451,7 +2486,7 @@ function propCheckpoint(p) {
   const boardX = B[2] + 34, boardY = B[3] + 6;
   for (const dx of [-58, 58]) {
     g.add(box(11, 250, 11, steelM, mx(boardX + dx / S), 125, mz(boardY)));
-    solidBox(boardX + dx / S - 5, boardY - 5, 11, 11);
+    if (dx < 0) solidBox(boardX + dx / S - 5, boardY - 5, 11, 11);   /* восточная стойка не мешает проходу */
   }
   const board = signPlane('КПП', 190, 62, '#14202a', '#f0e8cc');
   board.position.set(mx(boardX), 226, mz(boardY) + 2);
@@ -2484,11 +2519,12 @@ function propCheckpoint(p) {
   g.add(box(32, 78, 28, plinthM, mx(gateX + 34), 39, mz(roadY1 + 4)));
   g.add(box(32, 78, 28, plinthM, mx(gateX - 34), 39, mz(roadY0 - 4)));
 
-  /* забор-крылья по краям пункта (только севернее дороги) */
+  /* забор-крылья по краям пункта (только севернее дороги);
+     восточное крыло короче — за будкой остаётся проход к дороге */
   const wingLen = Math.max(20, roadY0 - p.y - 12);
-  [[p.x + 2, p.y + 10], [p.x + p.w - 8, p.y + 10]].forEach(f => {
-    g.add(box(6, 168, wingLen * S, steelM, mx(f[0] + 3), 84, mz(f[1]) + wingLen * S / 2));
-    solidBox(f[0], f[1], 6, wingLen);
+  [[p.x + 2, p.y + 10, wingLen], [p.x + p.w - 8, p.y + 10, 40]].forEach(f => {
+    g.add(box(6, 168, f[2] * S, steelM, mx(f[0] + 3), 84, mz(f[1]) + f[2] * S / 2));
+    solidBox(f[0], f[1], 6, f[2]);
   });
   /* поперечный забор сзади будки */
   g.add(box((p.w - 24) * S, 168, 6, steelM, mx(cx), 84, mz(p.y + 6)));
@@ -2606,6 +2642,507 @@ Object.assign(PROP_BUILDERS, {
   water: propWater, quay: propQuay, pier: propPier, gangway: propGangway,
   ship: propShip, crane: propCrane, checkpoint: propCheckpoint, depot: propDepot
 });
+
+/* ============================================================
+   ФЛАГИ · режим «Захват флагов»
+   Три типа флагов: СССР (красный), ОСИ (синий), мирный (белый).
+   Флаги команд стоят на спавнах (по одному на спавн), мирный —
+   в центре карты. Захват флага снимает 10 очков у противника.
+   ============================================================ */
+
+const FLAGS = [];
+const FLAG_CFG = {
+  captureTime: 1.2,   // секунд удержания для захвата одного флага
+  penalty: 10,        // столько очков снимается с противника за флаг
+  respawn: 9,         // секунд до возврата захваченного флага
+  radius: 46,         // радиус зоны захвата, единиц карты
+  contest: 0.85       // скорость отката прогресса, когда точка оспаривается
+};
+
+/* точки флагов: team-флаги на спавнах, мирный — в центре карты.
+   vias — точки входа в здание, чтобы боты заходили к флагу через двери/ворота */
+const FLAG_SPOTS = {
+  yard: {
+    ussr:  { x: 108, y: 302 },
+    axis:  { x: 910, y: 336 },
+    peace: { x: 512, y: 358, r: 48, h: 380,
+             vias: [{ x: 688, y: 346 }, { x: 500, y: 150 }, { x: 500, y: 530 }, { x: 306, y: 341 }] }
+  },
+  suburb: {
+    ussr:  { x: 62,  y: 320 },
+    axis:  { x: 700, y: 416 },
+    peace: { x: 507, y: 275, r: 56, h: 470 }     /* на колодце */
+  },
+  port: {
+    ussr:  { x: 292, y: 384 },
+    axis:  { x: 850, y: 376 },
+    peace: { x: 510, y: 186, r: 50, h: 330,     /* центр малого склада */
+             vias: [{ x: 510, y: 266 }, { x: 510, y: 106 }] }
+  }
+};
+
+/* ---------------- текстуры полотнищ ---------------- */
+const FLAG_TEX = {};
+function flagTexture(type) {
+  if (FLAG_TEX[type]) return FLAG_TEX[type];
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 160;
+  const g = c.getContext('2d');
+  if (type === 'ussr') {
+    g.fillStyle = '#d1261c'; g.fillRect(0, 0, 256, 160);
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 0, 256, 34);
+    /* пятиконечная звезда */
+    g.fillStyle = '#e9ba42';
+    const cx = 52, cy = 50, R = 26, r2 = 11;
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const an = -Math.PI / 2 + i * Math.PI / 5;
+      const rr = i % 2 ? r2 : R;
+      const px = cx + Math.cos(an) * rr, py = cy + Math.sin(an) * rr;
+      if (i) g.lineTo(px, py); else g.moveTo(px, py);
+    }
+    g.closePath(); g.fill();
+    g.fillStyle = '#f4d98c';
+    g.font = 'bold 50px Georgia, "Times New Roman", serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('СССР', 150, 92);
+    g.strokeStyle = 'rgba(255,215,130,.8)'; g.lineWidth = 8;
+    g.strokeRect(6, 6, 244, 148);
+  } else if (type === 'axis') {
+    g.fillStyle = '#2f66b8'; g.fillRect(0, 0, 256, 160);
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 0, 256, 34);
+    /* «балочный крест» */
+    const cx = 128, cy = 62, s = 92, w = 26;
+    g.fillStyle = '#eef4fb';
+    g.fillRect(cx - s / 2, cy - w / 2, s, w);
+    g.fillRect(cx - w / 2, cy - s / 2, w, s);
+    g.fillStyle = '#101820';
+    g.fillRect(cx - s * 0.34, cy - w * 0.28, s * 0.68, w * 0.56);
+    g.fillRect(cx - w * 0.28, cy - s * 0.34, w * 0.56, s * 0.68);
+    g.fillStyle = '#e6eefa';
+    g.font = 'bold 40px Georgia, "Times New Roman", serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('ОСЬ', 128, 138);
+    g.strokeStyle = 'rgba(244,248,255,.9)'; g.lineWidth = 10;
+    g.strokeRect(6, 6, 244, 148);
+  } else {
+    g.fillStyle = '#f4f8f2'; g.fillRect(0, 0, 256, 160);
+    g.fillStyle = 'rgba(42,138,122,.18)'; g.fillRect(0, 118, 256, 42);
+    /* пацифик */
+    g.strokeStyle = '#2a8a7a'; g.lineWidth = 8; g.lineCap = 'round';
+    g.beginPath(); g.arc(128, 62, 38, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(128, 24); g.lineTo(128, 100); g.stroke();
+    g.beginPath(); g.moveTo(128, 62); g.lineTo(101, 88); g.stroke();
+    g.beginPath(); g.moveTo(128, 62); g.lineTo(155, 88); g.stroke();
+    g.fillStyle = '#1f6a5c';
+    g.font = 'bold 34px "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('МИР', 128, 138);
+    g.strokeStyle = 'rgba(42,138,122,.65)'; g.lineWidth = 8;
+    g.strokeRect(6, 6, 244, 148);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = 4;
+  FLAG_TEX[type] = t;
+  return t;
+}
+
+const FLAG_MATS = {};
+function flagClothMat(type) {
+  if (FLAG_MATS[type]) return FLAG_MATS[type];
+  const tex = flagTexture(type);
+  const m = new THREE.MeshStandardMaterial({
+    map: tex, side: THREE.DoubleSide, roughness: .8, metalness: 0,
+    emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .22, dithering: true
+  });
+  FLAG_MATS[type] = m;
+  return m;
+}
+
+/* маркер-ромб над флагом (виден издалека) */
+const FLAG_MARK_TEX = {};
+function flagMarkerTex(type) {
+  if (FLAG_MARK_TEX[type]) return FLAG_MARK_TEX[type];
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const col = type === 'ussr' ? '#e0503f' : type === 'axis' ? '#5a9ae8' : '#4fd0b2';
+  g.translate(64, 64);
+  g.rotate(Math.PI / 4);
+  g.fillStyle = 'rgba(8,12,18,.55)'; g.fillRect(-44, -44, 88, 88);
+  g.fillStyle = col; g.fillRect(-36, -36, 72, 72);
+  g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 5; g.strokeRect(-36, -36, 72, 72);
+  g.rotate(-Math.PI / 4);
+  g.fillStyle = '#ffffff'; g.strokeStyle = '#ffffff'; g.lineCap = 'round';
+  if (type === 'ussr') {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 9 : 22;
+      const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+      if (i) g.lineTo(px, py); else g.moveTo(px, py);
+    }
+    g.closePath(); g.fill();
+  } else if (type === 'axis') {
+    g.fillRect(-22, -6, 44, 12);
+    g.fillRect(-6, -22, 12, 44);
+  } else {
+    g.lineWidth = 5;
+    g.beginPath(); g.arc(0, 0, 18, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(0, -18); g.lineTo(0, 18); g.stroke();
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-11, 13); g.stroke();
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(11, 13); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = 4;
+  FLAG_MARK_TEX[type] = t;
+  return t;
+}
+
+const FLAG_COLOR = { ussr: 0xe0503f, axis: 0x6a9ae0, peace: 0x8fe6cf };
+const FLAG_LABEL = { ussr: 'флаг СССР', axis: 'флаг ОСИ', peace: 'мирный флаг' };
+const FLAG_TITLE = { ussr: 'ФЛАГ СССР', axis: 'ФЛАГ ОСИ', peace: 'МИРНЫЙ ФЛАГ' };
+
+/* ---------------- построение флага ---------------- */
+function makeFlag(type, spot, id) {
+  const H = spot.h || 360;
+  const col = FLAG_COLOR[type];
+  const g = new THREE.Group();
+  const metalM = mat('metal', 0x9aa4ae, .55, .55);
+  const baseM = mat('concrete', 0x8f8a7e, .96);
+  const goldM = mat('metal', 0xe8c070, .4, .68);
+
+  g.add(cyl(15, 10, baseM, 0, 5, 0, 12));
+  g.add(cyl(3.4, H, metalM, 0, H / 2 + 8, 0, 8));
+  g.add(sphere(7, goldM, 0, H + 12, 0));
+
+  /* полотнище */
+  const CW = 132, CH = 78;
+  const geo = new THREE.PlaneGeometry(CW, CH, 12, 5);
+  geo.translate(CW / 2, 0, 0);
+  const cloth = new THREE.Mesh(geo, flagClothMat(type));
+  cloth.position.set(4, H - 50, 0);
+  cloth.rotation.y = spot.rot === undefined ? -0.45 : spot.rot;
+  g.add(cloth);
+  const baseArr = geo.attributes.position.array.slice();
+
+  /* маркер-ромб над флагом */
+  const marker = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: flagMarkerTex(type), color: 0xffffff, transparent: true, opacity: .92, depthWrite: false
+  }));
+  marker.scale.set(92, 92, 1);
+  marker.position.set(0, H + 66, 0);
+  g.add(marker);
+
+  /* свечение и кольцо зоны захвата */
+  const gl = glow(col, 170, .32);
+  gl.position.set(CW * 0.5, H - 50, 0);
+  g.add(gl);
+  const rcm = spot.r ? spot.r * S : FLAG_CFG.radius * S;
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(rcm, 44),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .08, side: THREE.DoubleSide, depthWrite: false })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 2.5;
+  g.add(disc);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(Math.max(8, rcm - 8), rcm, 48),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .32, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 3;
+  g.add(ring);
+
+  g.position.set(wx(spot.x), 0, wz(spot.y));
+  WORLD.add(g);
+
+  return {
+    id: id, type: type, owner: type === 'peace' ? null : type,
+    label: FLAG_LABEL[type], title: FLAG_TITLE[type],
+    x: spot.x, y: spot.y, r: spot.r || FLAG_CFG.radius,
+    vias: spot.vias || null,
+    ready: true, cd: 0, prog: { ussr: 0, axis: 0 },
+    mesh: g, cloth: cloth, geo: geo, baseArr: baseArr, cw: CW,
+    glow: gl, ring: ring, disc: disc, marker: marker, color: col, phase: Math.random() * 6.28
+  };
+}
+
+/* ---------------- сборка/сброс флагов ---------------- */
+function buildFlags() {
+  for (const f of FLAGS) { if (f.mesh) WORLD.remove(f.mesh); }
+  FLAGS.length = 0;
+  if (MATCH.mode !== 'ctf') { NAV.flows = {}; return; }
+  const spots = FLAG_SPOTS[MAP_DEF.key] || FLAG_SPOTS.yard;
+  if (!spots) { NAV.flows = {}; return; }
+  FLAGS.push(makeFlag('ussr', spots.ussr, 'ussr'));
+  FLAGS.push(makeFlag('axis', spots.axis, 'axis'));
+  FLAGS.push(makeFlag('peace', spots.peace, 'peace'));
+  navBuildFlows();
+}
+
+function resetFlags() {
+  for (const f of FLAGS) {
+    f.ready = true; f.cd = 0;
+    f.prog.ussr = 0; f.prog.axis = 0;
+    f.cloth.visible = true;
+    f.glow.material.opacity = .32;
+    if (f.marker) { f.marker.material.color.setHex(0xffffff); f.marker.material.opacity = .92; }
+  }
+}
+
+/* ---------------- захват ---------------- */
+function canCaptureType(f, team) {
+  if (f.type === 'peace') return true;
+  return f.owner !== team;
+}
+function canCapture(f, team) { return f.ready && f.cd <= 0 && canCaptureType(f, team); }
+
+/* ---------------- навигация ботов к флагам: поле дистанций (BFS) ---------------- */
+const NAV_NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const NAV = { cell: 10, cols: Math.ceil(MAPW / 10), rows: Math.ceil(MAPH / 10), blocked: null, flows: {} };
+
+function navBuildGrid() {
+  const C = NAV.cell, cols = NAV.cols, rows = NAV.rows;
+  const blocked = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * C + C / 2, y = r * C + C / 2;
+      blocked[r * cols + c] = solidAt(x, y, 13) ? 1 : 0;
+    }
+  }
+  NAV.blocked = blocked;
+}
+
+/* BFS-поле расстояний до зоны удержания флага (проходимые клетки) */
+function navFlowFor(f) {
+  const C = NAV.cell, cols = NAV.cols, rows = NAV.rows, blocked = NAV.blocked;
+  const dist = new Int16Array(cols * rows).fill(-1);
+  const q = new Int32Array(cols * rows);
+  let qh = 0, qt = 0;
+  const fr = f.r * 0.72;
+  const c0 = Math.max(0, Math.floor((f.x - fr) / C)), c1 = Math.min(cols - 1, Math.floor((f.x + fr) / C));
+  const r0 = Math.max(0, Math.floor((f.y - fr) / C)), r1 = Math.min(rows - 1, Math.floor((f.y + fr) / C));
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      if (blocked[r * cols + c]) continue;
+      const x = c * C + C / 2, y = r * C + C / 2;
+      if (Math.hypot(x - f.x, y - f.y) > fr) continue;
+      dist[r * cols + c] = 0; q[qt++] = r * cols + c;
+    }
+  }
+  if (!qt) return dist;
+  while (qh < qt) {
+    const i = q[qh++];
+    const r = (i / cols) | 0, c = i % cols;
+    const d = dist[i];
+    for (let k = 0; k < 8; k++) {
+      const nc = c + NAV_NB[k][0], nr = r + NAV_NB[k][1];
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const ni = nr * cols + nc;
+      if (dist[ni] >= 0 || blocked[ni]) continue;
+      if (k >= 4 && (blocked[r * cols + nc] || blocked[nr * cols + c])) continue;  /* без срезания углов */
+      dist[ni] = d + 1;
+      q[qt++] = ni;
+    }
+  }
+  return dist;
+}
+
+function navBuildFlows() {
+  NAV.flows = {};
+  if (!FLAGS.length) return;
+  navBuildGrid();
+  for (const f of FLAGS) NAV.flows[f.id] = navFlowFor(f);
+}
+
+function navCellOf(x, y) {
+  return {
+    c: clamp(Math.floor(x / NAV.cell), 0, NAV.cols - 1),
+    r: clamp(Math.floor(y / NAV.cell), 0, NAV.rows - 1)
+  };
+}
+function navNeighbor(c, r, flow) {
+  let best = null, bv = 1e9;
+  for (let k = 0; k < 8; k++) {
+    const nc = c + NAV_NB[k][0], nr = r + NAV_NB[k][1];
+    if (nc < 0 || nr < 0 || nc >= NAV.cols || nr >= NAV.rows) continue;
+    const v = flow[nr * NAV.cols + nc];
+    if (v < 0) continue;
+    if (k >= 4 && (NAV.blocked[r * NAV.cols + nc] || NAV.blocked[nr * NAV.cols + c])) continue;
+    if (v < bv) { bv = v; best = { c: nc, r: nr, v: v }; }
+  }
+  return best;
+}
+
+/* куда идти боту, чтобы добраться до флага: напрямую или по полю дистанций */
+function flagNavPoint(e, f) {
+  if (losClear(e.x, e.y, f.x, f.y)) return f;
+  const flow = NAV.flows && NAV.flows[f.id];
+  if (!flow || !NAV.blocked) return f;
+  const st = navCellOf(e.x, e.y);
+  const cur = flow[st.r * NAV.cols + st.c];
+  const first = navNeighbor(st.c, st.r, flow);
+  if (!first) return f;
+  if (cur >= 0 && first.v >= cur) return f;   /* уже в зоне флага */
+  let c = first.c, r = first.r, cv = first.v;
+  for (let step = 0; step < 7 && cv > 0; step++) {
+    const nb = navNeighbor(c, r, flow);
+    if (!nb || nb.v >= cv) break;
+    c = nb.c; r = nb.r; cv = nb.v;
+  }
+  const C = NAV.cell;
+  const look = { x: c * C + C / 2, y: r * C + C / 2 };
+  if (losClear(e.x, e.y, look.x, look.y)) return look;
+  return { x: first.c * C + C / 2, y: first.r * C + C / 2 };
+}
+
+function captureFlag(f, team) {
+  if (MATCH.phase !== 'live' || !f.ready || f.cd > 0) return;
+  f.ready = false;
+  f.cd = FLAG_CFG.respawn;
+  f.prog.ussr = 0; f.prog.axis = 0;
+  f.cloth.visible = false;
+  f.glow.material.opacity = .05;
+  if (f.marker) { f.marker.material.color.setHex(0x8a94a0); f.marker.material.opacity = .3; }
+  spawnSpark(wx(f.x), 300, wz(f.y), f.color, 14, 200);
+
+  const victim = team === 'ussr' ? 'axis' : 'ussr';
+  MATCH.flagCaptures[team] = (MATCH.flagCaptures[team] || 0) + 1;
+  MATCH.totalFlagCaptures[team] = (MATCH.totalFlagCaptures[team] || 0) + 1;
+  MATCH.score[victim] = Math.max(0, MATCH.score[victim] - FLAG_CFG.penalty);
+
+  if (team === MATCH.team) {
+    sfx.capture();
+    toast('Захвачен ' + f.label + ' · ' + TEAM_INFO[victim].name + ' −' + FLAG_CFG.penalty, 1800);
+  } else {
+    sfx.flagLost();
+    toast(TEAM_INFO[team].name + ' захватила ' + f.label + ' · ' + TEAM_INFO[victim].name + ' −' + FLAG_CFG.penalty, 2200);
+  }
+  flashScore(victim);
+  updateHud();
+  if (MATCH.score[victim] <= 0) endRound(team);
+}
+
+function respawnFlag(f) {
+  f.ready = true;
+  f.cd = 0;
+  f.cloth.visible = true;
+  f.glow.material.opacity = .32;
+  if (f.marker) { f.marker.material.color.setHex(0xffffff); f.marker.material.opacity = .92; }
+  spawnSpark(wx(f.x), 280, wz(f.y), f.color, 8, 90);
+}
+
+/* ---------------- HUD захвата ---------------- */
+const flagHudCache = {};
+function flagHudEls() {
+  if (flagHudCache.e) return flagHudCache.e;
+  flagHudCache.e = { box: $('capBox'), name: $('capName'), fill: $('capFill'), state: $('capState') };
+  return flagHudCache.e;
+}
+function renderFlagHud(view) {
+  const e = flagHudEls();
+  if (!e.box) return;
+  if (!view) { e.box.classList.add('hidden'); return; }
+  e.box.classList.remove('hidden');
+  e.box.classList.toggle('contested', !!view.contested);
+  e.name.textContent = view.name;
+  e.fill.style.width = Math.round(clamp(view.prog, 0, 1) * 100) + '%';
+  e.state.textContent = view.state;
+}
+
+/* ---------------- покадровое обновление флагов ---------------- */
+let flagClock = 0;
+function updateFlags(dt) {
+  flagClock += dt;
+
+  /* анимация полотнищ, свечение, кольца */
+  for (const f of FLAGS) {
+    const pos = f.geo.attributes.position;
+    const arr = pos.array, base = f.baseArr;
+    for (let i = 0; i < arr.length; i += 3) {
+      const bx = base[i], by = base[i + 1];
+      const k = bx / f.cw;
+      arr[i + 2] = (Math.sin(bx * 0.05 - flagClock * 5.0 + f.phase) * 16
+        + Math.sin(by * 0.12 + flagClock * 3.1) * 4) * k;
+    }
+    pos.needsUpdate = true;
+    f.geo.computeVertexNormals();
+    if (f.glow) f.glow.material.opacity = f.ready ? (.28 + Math.sin(flagClock * 2 + f.phase) * .08) : .05;
+    if (f.ring) f.ring.material.opacity = f.ready ? (.26 + Math.max(f.prog.ussr, f.prog.axis) * .4) : .05;
+    if (f.disc) f.disc.material.opacity = f.ready ? (.06 + Math.max(f.prog.ussr, f.prog.axis) * .16) : .015;
+    if (f.marker && f.ready) f.marker.material.opacity = .84 + Math.sin(flagClock * 3 + f.phase) * .1;
+  }
+
+  if (MATCH.phase !== 'live' || MATCH.paused) { renderFlagHud(null); return; }
+
+  let view = null;
+  for (const f of FLAGS) {
+    /* захваченный флаг «возвращается» */
+    if (f.cd > 0) {
+      f.cd -= dt;
+      if (f.cd <= 0) respawnFlag(f);
+      if (!view && PLAYER.respawnT <= 0 && canCaptureType(f, MATCH.team) &&
+        Math.hypot(f.x - PLAYER.x, f.y - PLAYER.y) <= f.r) {
+        view = {
+          name: f.title + ' · ВОЗВРАТ', prog: 1 - Math.max(0, f.cd) / FLAG_CFG.respawn,
+          contested: false, state: Math.ceil(Math.max(0, f.cd)) + ' с'
+        };
+      }
+      continue;
+    }
+    if (!f.ready) continue;
+
+    /* кто стоит в зоне */
+    const cnt = { ussr: 0, axis: 0 };
+    if (PLAYER.respawnT <= 0 && canCapture(f, MATCH.team) &&
+      Math.hypot(f.x - PLAYER.x, f.y - PLAYER.y) <= f.r) cnt[MATCH.team]++;
+    for (const e of ENEMIES) {
+      if (e.dead || !canCapture(f, e.team)) continue;
+      if (Math.hypot(f.x - e.x, f.y - e.y) <= f.r) cnt[e.team]++;
+    }
+
+    const capt = TEAM_ORDER.filter(t => canCapture(f, t));
+    if (capt.length === 2) {
+      const a = cnt.ussr > 0, b = cnt.axis > 0;
+      const dec = dt * FLAG_CFG.contest / FLAG_CFG.captureTime;
+      if (a && b) {
+        f.prog.ussr = Math.max(0, f.prog.ussr - dec);
+        f.prog.axis = Math.max(0, f.prog.axis - dec);
+      } else if (a) {
+        f.prog.ussr = Math.min(1, f.prog.ussr + dt / FLAG_CFG.captureTime); f.prog.axis = 0;
+      } else if (b) {
+        f.prog.axis = Math.min(1, f.prog.axis + dt / FLAG_CFG.captureTime); f.prog.ussr = 0;
+      } else {
+        f.prog.ussr = Math.max(0, f.prog.ussr - dec);
+        f.prog.axis = Math.max(0, f.prog.axis - dec);
+      }
+    } else if (capt.length === 1) {
+      const t = capt[0];
+      if (cnt[t] > 0) f.prog[t] = Math.min(1, f.prog[t] + dt / FLAG_CFG.captureTime);
+      else f.prog[t] = Math.max(0, f.prog[t] - dt * FLAG_CFG.contest / FLAG_CFG.captureTime);
+    }
+
+    /* панель игрока — только когда сам игрок стоит в зоне флага */
+    const pd = Math.hypot(f.x - PLAYER.x, f.y - PLAYER.y);
+    if (PLAYER.respawnT <= 0 && canCapture(f, MATCH.team) && pd <= f.r) {
+      const foe = MATCH.team === 'ussr' ? 'axis' : 'ussr';
+      const contested = cnt[foe] > 0;
+      const prog = f.prog[MATCH.team];
+      const v = {
+        name: 'ЗАХВАТ: ' + f.title, prog: prog, contested: contested,
+        state: contested ? 'ФЛАГ ОСПАРИВАЕТСЯ' : (prog > .02 ? Math.round(prog * 100) + '%' : 'УДЕРЖИВАЙТЕ ТОЧКУ')
+      };
+      if (!view || v.prog > view.prog || (contested && !view.contested)) view = v;
+    }
+
+    /* флаг взят? */
+    if (f.prog.ussr >= 1) captureFlag(f, 'ussr');
+    else if (f.prog.axis >= 1) captureFlag(f, 'axis');
+  }
+  renderFlagHud(view);
+}
 
 /* ============================================================
    ИГРОК: движение, столкновения, оружие, эффекты, способности
@@ -3371,6 +3908,7 @@ const BOT_RANGE = { pistol: 180, smg: 250, rifle: 350, lmg: 400, shotgun: 160, s
 
 const MATCH = {
   phase: 'menu',          /* menu | buy | live | roundEnd | matchEnd */
+  mode: 'tdm',            /* tdm — командный бой | ctf — захват флагов */
   map: 'yard',
   team: 'ussr',
   cls: 'assault',
@@ -3385,7 +3923,9 @@ const MATCH = {
   buyT: 0, liveT: 0, roundEndT: 0,
   paused: false,
   roundResult: null, matchResult: null,
-  totalFrags: { ussr: 0, axis: 0 }
+  totalFrags: { ussr: 0, axis: 0 },
+  flagCaptures: { ussr: 0, axis: 0 },       /* захваты за текущий раунд */
+  totalFlagCaptures: { ussr: 0, axis: 0 }   /* захваты за матч */
 };
 
 /* ---------- модель бойца ---------- */
@@ -3523,7 +4063,9 @@ function spawnBot(b) {
     fireT: rand(.6, 1.8), cd: BOT_FIRE[(w.view || 'rifle')] || .6,
     walk: rand(0, 6), yaw: rand(0, 6.28), dead: false, deadT: 0,
     mesh: mesh, hitT: 0, strafe: Math.random() < .5 ? 1 : -1, strafeT: rand(1, 3),
-    stuck: 0, muzzleT: 0
+    stuck: 0, muzzleT: 0,
+    objFlag: null, objT: rand(0, 1.5), objSeed: rand(0, 130),
+    prefPeace: Math.random() < .45, stuckDir: Math.random() < .5 ? 1 : -1, stuckT: 0
   };
   b.e = e; b.alive = true; b.respawnT = 0;
   ENEMIES.push(e);
@@ -3630,6 +4172,30 @@ function dropWeapon(o) {
 }
 
 /* ---------- ИИ ботов ---------- */
+/* флаг-цель для бота в режиме «Захват флагов»:
+   часть ботов идёт на мирный флаг, остальные — на флаг противника */
+function botFlagObjective(e) {
+  if (MATCH.mode !== 'ctf' || !FLAGS.length) return null;
+  const ready = [];
+  for (const f of FLAGS) {
+    if (!f.ready || f.cd > 0) continue;
+    if (!canCaptureType(f, e.team)) continue;
+    ready.push(f);
+  }
+  if (!ready.length) return null;
+  const nearest = list => {
+    let best = null, bs = 1e9;
+    for (const f of list) {
+      const sc = Math.hypot(f.x - e.x, f.y - e.y) + e.objSeed;
+      if (sc < bs) { bs = sc; best = f; }
+    }
+    return best;
+  };
+  const peace = ready.filter(f => f.type === 'peace');
+  const enemy = ready.filter(f => f.type !== 'peace');
+  return e.prefPeace ? (nearest(peace) || nearest(enemy)) : (nearest(enemy) || nearest(peace));
+}
+
 function updateBots(dt) {
   for (let i = ENEMIES.length - 1; i >= 0; i--) {
     const e = ENEMIES[i];
@@ -3646,13 +4212,58 @@ function updateBots(dt) {
     e.muzzleT = Math.max(0, (e.muzzleT || 0) - dt);
     const tgt = botPickTarget(e);
     const d = tgt.d;
-    const ideal = BOT_RANGE[(WEAPONS[e.weapon] || {}).view] || 300;
     const canSee = d < 1100 && !tgt.none && losClear(e.x, e.y, tgt.x, tgt.y);
-    const aim = Math.atan2(tgt.y - e.y, tgt.x - e.x);
-    e.yaw += angDiff(e.yaw, aim) * Math.min(1, dt * 7);
+    const engage = canSee && d < 420;              /* ведём бой, если враг рядом */
 
+    /* цель-флаг и охрана (только в режиме захвата) */
+    let flagObj = null, guard = null;
+    if (MATCH.mode === 'ctf') {
+      e.objT -= dt;
+      if (e.objT <= 0 || !e.objFlag || !e.objFlag.ready || !canCaptureType(e.objFlag, e.team)) {
+        e.objFlag = botFlagObjective(e);
+        e.objT = rand(1.6, 3.2);
+      }
+      flagObj = e.objFlag;
+      if (!flagObj) guard = FLAGS.find(f => f.type === e.team) || FLAGS.find(f => f.type === 'peace') || null;
+    }
+    const atFlag = flagObj && Math.hypot(flagObj.x - e.x, flagObj.y - e.y) <= flagObj.r * 0.8;
+
+    let aim = e.yaw;
     let mvx = 0, mvy = 0;
-    if (!tgt.none) {
+    const ideal = BOT_RANGE[(WEAPONS[e.weapon] || {}).view] || 300;
+
+    if (MATCH.mode === 'ctf') {
+      /* куда двигаться по полю навигации: к флагу или охранять свой */
+      let navP = null;
+      if (flagObj) {
+        if (!atFlag) navP = flagNavPoint(e, flagObj);
+      } else if (guard && Math.hypot(guard.x - e.x, guard.y - e.y) > guard.r * 1.5) {
+        navP = flagNavPoint(e, guard);
+      }
+      const jam = e.stuck > 30;
+      if (engage && !jam) {
+        /* ближний бой: как в командном бою; у флага точку не бросаем */
+        aim = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+        if (!atFlag) {
+          if (d > ideal + 100) { mvx = Math.cos(aim); mvy = Math.sin(aim); }
+          else if (d < ideal - 100) { mvx = -Math.cos(aim); mvy = -Math.sin(aim); }
+          else {
+            e.strafeT -= dt;
+            if (e.strafeT <= 0) { e.strafe *= -1; e.strafeT = rand(1.2, 2.8); }
+            mvx = Math.cos(aim + Math.PI / 2) * e.strafe;
+            mvy = Math.sin(aim + Math.PI / 2) * e.strafe;
+          }
+        }
+      } else if (navP) {
+        const moveYaw = Math.atan2(navP.y - e.y, navP.x - e.x);
+        mvx = Math.cos(moveYaw); mvy = Math.sin(moveYaw);
+        aim = (canSee && !tgt.none) ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : moveYaw;
+      } else if (!tgt.none) {
+        aim = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+      }
+    } else if (!tgt.none) {
+      /* командный бой: прежнее поведение */
+      aim = Math.atan2(tgt.y - e.y, tgt.x - e.x);
       if (!canSee) { mvx = Math.cos(aim); mvy = Math.sin(aim); }
       else if (d > ideal + 100) { mvx = Math.cos(aim); mvy = Math.sin(aim); }
       else if (d < ideal - 100) { mvx = -Math.cos(aim); mvy = -Math.sin(aim); }
@@ -3662,21 +4273,32 @@ function updateBots(dt) {
         mvx = Math.cos(aim + Math.PI / 2) * e.strafe;
         mvy = Math.sin(aim + Math.PI / 2) * e.strafe;
       }
-      if (canSee && d < 780) {
-        e.fireT -= dt;
-        if (e.fireT <= 0) {
-          e.fireT = e.cd * rand(.85, 1.25);
-          botShoot(e, tgt);
-        }
+    }
+    e.yaw += angDiff(e.yaw, aim) * Math.min(1, dt * 7);
+
+    /* стрельба по видимому врагу */
+    if (canSee && d < 780) {
+      e.fireT -= dt;
+      if (e.fireT <= 0) {
+        e.fireT = e.cd * rand(.85, 1.25);
+        botShoot(e, tgt);
       }
     }
+
     /* не сбиваться в кучу */
     for (const o of ENEMIES) {
       if (o === e || o.dead) continue;
       const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy) || 1;
       if (od < e.r + o.r + 8) { mvx += ox / od * .9; mvy += oy / od * .9; }
     }
-    if (e.stuck > 30) { mvx += -Math.sin(aim) * e.strafe * 1.3; mvy += Math.cos(aim) * e.strafe * 1.3; }
+    /* обход препятствий: при застревании идём вбок, иногда меняем сторону */
+    if (e.stuck > 30) {
+      mvx += -Math.sin(aim) * e.stuckDir * 1.3;
+      mvy += Math.cos(aim) * e.stuckDir * 1.3;
+      e.stuckT += dt;
+      if (e.stuckT > 6.2) { e.stuckDir = -e.stuckDir; e.stuckT = 0; }
+    } else { e.stuckT = 0; }
+
     const len = Math.hypot(mvx, mvy);
     if (len > .01) {
       const sp = e.speed * (e.hitT > 0 ? .55 : 1);
@@ -3686,7 +4308,7 @@ function updateBots(dt) {
       e.x = clamp(e.x, 20, MAPW - 20);
       e.y = clamp(e.y, 20, MAPH - 20);
     }
-    e.stuck = Math.max(0, e.stuck - dt * 40);
+    e.stuck = Math.min(600, Math.max(0, e.stuck - dt * 40));
 
     e.walk += dt * (len > .01 ? 8 : 2);
     const m = e.mesh;
@@ -3711,8 +4333,10 @@ function updateBotRespawns(dt) {
 /* ---------- очки и раунд ---------- */
 function addScore(team, pts) {
   if (MATCH.phase !== 'live') return;
-  MATCH.score[team] += pts;
   MATCH.totalFrags[team] += 1;
+  /* в «Захвате флагов» очки снимают только флаги, фраги идут в статистику */
+  if (MATCH.mode === 'ctf') return;
+  MATCH.score[team] += pts;
   if (MATCH.score[team] >= MATCH.targetScore) endRound(team);
 }
 
@@ -3812,6 +4436,8 @@ function startMatch(team, cls) {
   MATCH.rounds = GAME_CFG.rounds;
   MATCH.roundWins = { ussr: 0, axis: 0 };
   MATCH.totalFrags = { ussr: 0, axis: 0 };
+  MATCH.flagCaptures = { ussr: 0, axis: 0 };
+  MATCH.totalFlagCaptures = { ussr: 0, axis: 0 };
   MATCH.kills = 0; MATCH.deaths = 0;
   STATS.shots = 0; STATS.hits = 0; STATS.kills = 0; STATS.deaths = 0;
   MATCH.money = GAME_CFG.startMoney;
@@ -3826,7 +4452,11 @@ function startMatch(team, cls) {
 }
 
 function startRound() {
-  MATCH.score = { ussr: 0, axis: 0 };
+  /* в захвате флагов команды стартуют с полным счётом — его и обнуляют */
+  MATCH.score = MATCH.mode === 'ctf'
+    ? { ussr: MATCH.targetScore, axis: MATCH.targetScore }
+    : { ussr: 0, axis: 0 };
+  MATCH.flagCaptures = { ussr: 0, axis: 0 };
   MATCH.liveT = MATCH.roundTime;
   MATCH.buyT = MATCH.buyTime;
   MATCH.roundEndT = 0;
@@ -3835,6 +4465,7 @@ function startRound() {
   despawnAllBots();
   CLEAR_COMBAT_FX();
   placeLoot();
+  resetFlags();
   refillOwnedWeapons();
   grantIfBroke();
   PLAYER.respawnT = 0;
@@ -3869,7 +4500,9 @@ function deploy() {
   els.lockNote.classList.toggle('hidden', MOUSE.locked);
   buildWeaponSlots();
   updateHud();
-  toast('Бой! Раунд ' + MATCH.round + ' из ' + MATCH.rounds, 1800);
+  toast(MATCH.mode === 'ctf'
+    ? 'Бой! Захват флагов: флаг отнимает ' + FLAG_CFG.penalty + ' очков у врага'
+    : 'Бой! Раунд ' + MATCH.round + ' из ' + MATCH.rounds, 1900);
 }
 
 function endRound(winner) {
@@ -3879,7 +4512,8 @@ function endRound(winner) {
   if (winner === 'ussr' || winner === 'axis') MATCH.roundWins[winner]++;
   MATCH.roundResult = {
     round: MATCH.round, winner: winner,
-    score: { ussr: MATCH.score.ussr, axis: MATCH.score.axis }
+    score: { ussr: MATCH.score.ussr, axis: MATCH.score.axis },
+    flags: { ussr: MATCH.flagCaptures.ussr, axis: MATCH.flagCaptures.axis }
   };
   if (document.exitPointerLock) document.exitPointerLock();
   MOUSE.down = false;
@@ -3904,6 +4538,7 @@ function endMatch() {
     winner: winner,
     roundWins: { ussr: rw.ussr, axis: rw.axis },
     totalFrags: { ussr: MATCH.totalFrags.ussr, axis: MATCH.totalFrags.axis },
+    flagCaptures: { ussr: MATCH.totalFlagCaptures.ussr, axis: MATCH.totalFlagCaptures.axis },
     kills: MATCH.kills, deaths: MATCH.deaths
   };
   if (document.exitPointerLock) document.exitPointerLock();
@@ -3992,6 +4627,15 @@ const sfx = {
   boom(v) { noiseHit(.5, v || .5, 260, .7, 'lowpass'); tone(60, .4, 'sawtooth', .28, 30); },
   throw_() { noiseHit(.12, .13, 900, .7); },
   build() { tone(420, .1, 'square', .09, 300); setTimeout(() => tone(300, .12, 'square', .09, 420), 120); },
+  capture() {
+    tone(620, .08, 'triangle', .16, 780);
+    setTimeout(() => tone(880, .1, 'triangle', .15, 1050), 80);
+    setTimeout(() => tone(1180, .16, 'sine', .13, 1350), 170);
+  },
+  flagLost() {
+    tone(420, .14, 'sawtooth', .14, 240);
+    setTimeout(() => tone(260, .2, 'sawtooth', .12, 150), 130);
+  },
   step() { noiseHit(.05, .07, 220, .6, 'lowpass'); }
 };
 
@@ -4003,7 +4647,8 @@ const HU = {
   phaseTag: $('phaseTag'), timer: $('timer'), moneyNum: $('moneyNum'), budgetNum: $('budgetNum'),
   weaponName: $('weaponName'), ammoNum: $('ammoNum'), weaponSlots: $('weaponSlots'),
   clsName: $('clsName'), clsAbility: $('clsAbility'), abCd: $('abCd'),
-  killNum: $('killNum'), deathNum: $('deathNum'), teamTag: $('teamTag'), targetNum: $('targetNum'),
+  killNum: $('killNum'), deathNum: $('deathNum'), teamTag: $('teamTag'),
+  targetNum: $('targetNum'), targetLabel: $('targetLabel'),
   buyTimer: $('buyTimer'), buyMoney: $('buyMoney'), buyBudget: $('buyBudget'),
   buyList: $('buyList'), buyHint: $('buyHint')
 };
@@ -4017,6 +4662,7 @@ function loadConfig() {
       if (c.buyTime) GAME_CFG.buyTime = c.buyTime;
       if (typeof c.sound === 'boolean') soundOn = c.sound;
       if (c.map && MAPS[c.map]) MATCH.map = c.map;
+      if (c.mode === 'ctf' || c.mode === 'tdm') MATCH.mode = c.mode;
     }
   } catch (e) { /* ignore */ }
 }
@@ -4024,7 +4670,7 @@ function saveConfig() {
   try {
     localStorage.setItem(CFG_KEY, JSON.stringify({
       roundTime: GAME_CFG.roundTime, targetScore: GAME_CFG.targetScore,
-      buyTime: GAME_CFG.buyTime, sound: soundOn, map: MATCH.map
+      buyTime: GAME_CFG.buyTime, sound: soundOn, map: MATCH.map, mode: MATCH.mode
     }));
   } catch (e) { /* ignore */ }
 }
@@ -4043,6 +4689,17 @@ function toast(text, ms) {
   els.toast.style.opacity = '1';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { els.toast.style.opacity = '0'; }, ms || 1600);
+}
+
+/* вспышка счёта при потере очков (режим захвата флагов) */
+function flashScore(team) {
+  const el = team === 'ussr' ? HU.scoreUSSR : HU.scoreAxis;
+  if (!el) return;
+  el.classList.remove('hit');
+  void el.offsetWidth;
+  el.classList.add('hit');
+  clearTimeout(el._hitT);
+  el._hitT = setTimeout(() => el.classList.remove('hit'), 620);
 }
 
 /* ---------------- экраны ---------------- */
@@ -4081,7 +4738,8 @@ function updateHud() {
   HU.barAxis.style.width = clamp(MATCH.score.axis / MATCH.targetScore * 100, 0, 100) + '%';
   HU.roundNum.textContent = MATCH.round;
   HU.roundMax.textContent = MATCH.rounds;
-  HU.targetNum.textContent = MATCH.targetScore;
+  if (HU.targetLabel) HU.targetLabel.textContent = MATCH.mode === 'ctf' ? 'ОБНУЛИТЬ' : 'ЦЕЛЬ';
+  HU.targetNum.textContent = MATCH.mode === 'ctf' ? 0 : MATCH.targetScore;
   HU.moneyNum.textContent = Math.round(MATCH.money) + ' ₽';
   HU.budgetNum.textContent = Math.round(MATCH.teamBudget[team]) + ' ₽';
   HU.killNum.textContent = MATCH.kills;
@@ -4141,6 +4799,18 @@ function renderTeamSelect() {
         '</button>';
     }).join('');
   }
+  /* выбор режима */
+  const modep = $('modePick');
+  if (modep) {
+    const MODES = [
+      { id: 'tdm', name: 'КОМАНДНЫЙ БОЙ', sub: 'Фраги дают очки · цель ' + GAME_CFG.targetScore },
+      { id: 'ctf', name: 'ЗАХВАТ ФЛАГОВ', sub: 'Обнули счёт врага · флаг −' + FLAG_CFG.penalty }
+    ];
+    modep.innerHTML = MODES.map(m =>
+      '<button class="map-btn' + (m.id === MATCH.mode ? ' sel' : '') + '" type="button" data-mode="' + m.id + '">' +
+      '<span class="mb-name">' + m.name + '</span>' +
+      '<span class="mb-sub">' + m.sub + '</span></button>').join('');
+  }
   /* выбор карты */
   const mp = $('mapPick');
   if (mp) {
@@ -4155,13 +4825,25 @@ function renderTeamSelect() {
   if (um) um.textContent = MAP_DEF.ussrNote || 'Спавн СССР';
   if (am) am.textContent = MAP_DEF.axisNote || 'Спавн ОСИ';
   if (mm) mm.textContent = 'КАРТА · ' + MAP_DEF.name;
+  const mmn = $('menuModeName'), mms = $('menuModeSub'), ctl = $('cfgTargetLabel');
+  if (mmn) mmn.textContent = 'РЕЖИМ · ' + (MATCH.mode === 'ctf' ? 'ЗАХВАТ ФЛАГОВ' : 'КОМАНДНЫЙ БОЙ');
+  if (mms) mms.textContent = GAME_CFG.rounds + ' РАУНДОВ · ' + (MATCH.mode === 'ctf'
+    ? 'ОБНУЛИТЬ СЧЁТ ПРОТИВНИКА' : GAME_CFG.targetScore + ' ОЧКОВ');
+  if (ctl) ctl.textContent = MATCH.mode === 'ctf' ? 'Счёт в начале раунда' : 'Очки для победы';
 
   const hint = $('teamHint');
   if (hint) {
     const ti = TEAM_INFO[t], c = CLASSES[MATCH.cls];
-    hint.textContent = 'Ты играешь за ' + ti.full + ' · класс ' + c.name + '. Карта «' + MAP_DEF.name + '»: ' +
-      (t === 'ussr' ? MAP_DEF.ussrNote : MAP_DEF.axisNote) + '. Цель раунда — ' +
-      GAME_CFG.targetScore + ' очков (фраг = ' + GAME_CFG.pointsPerFrag + '). Раундов: ' + GAME_CFG.rounds + '.';
+    const base = 'Ты играешь за ' + ti.full + ' · класс ' + c.name + '. Карта «' + MAP_DEF.name + '»: ' +
+      (t === 'ussr' ? MAP_DEF.ussrNote : MAP_DEF.axisNote) + '. ';
+    if (MATCH.mode === 'ctf') {
+      hint.textContent = base + 'Режим «Захват флагов»: обнули счёт противника. На старте у каждой команды по ' +
+        GAME_CFG.targetScore + ' очков, каждый захваченный флаг отнимает ' + FLAG_CFG.penalty +
+        '. Флаги команд стоят на спавнах, мирный флаг — в центре карты. Раундов: ' + GAME_CFG.rounds + '.';
+    } else {
+      hint.textContent = base + 'Цель раунда — ' +
+        GAME_CFG.targetScore + ' очков (фраг = ' + GAME_CFG.pointsPerFrag + '). Раундов: ' + GAME_CFG.rounds + '.';
+    }
   }
 }
 
@@ -4228,10 +4910,20 @@ function renderRoundEnd() {
     t.textContent = win ? (win === MATCH.team ? 'ПОБЕДА В РАУНДЕ' : 'РАУНД ПРОИГРАН') : 'НИЧЬЯ';
     t.style.color = win ? (win === MATCH.team ? '#6ee07a' : '#e0604a') : '#d8c070';
   }
-  if (tx) tx.textContent = win
-    ? (TEAM_INFO[win].full + ' набрали ' + r.score[win] + ' очков и взяли раунд.')
-    : 'Никто не успел набрать ' + MATCH.targetScore + ' очков.';
-  if (sc) sc.textContent = 'СССР ' + r.score.ussr + ' — ' + r.score.axis + ' ОСЬ · счёт раундов ' + MATCH.roundWins.ussr + ':' + MATCH.roundWins.axis;
+  if (tx) {
+    if (MATCH.mode === 'ctf') {
+      const fl = r.flags || { ussr: 0, axis: 0 };
+      tx.textContent = win
+        ? (TEAM_INFO[win].full + ' обнулили счёт противника и взяли раунд · флагов захвачено: ' + fl[win] + '.')
+        : ('Время вышло — никто не обнулил счёт противника. Флагов захвачено: СССР ' + fl.ussr + ' — ' + fl.axis + ' ОСЬ.');
+    } else {
+      tx.textContent = win
+        ? (TEAM_INFO[win].full + ' набрали ' + r.score[win] + ' очков и взяли раунд.')
+        : 'Никто не успел набрать ' + MATCH.targetScore + ' очков.';
+    }
+  }
+  if (sc) sc.textContent = (MATCH.mode === 'ctf' ? 'Остаток счёта: ' : '') +
+    'СССР ' + r.score.ussr + ' — ' + r.score.axis + ' ОСЬ · счёт раундов ' + MATCH.roundWins.ussr + ':' + MATCH.roundWins.axis;
   if (btn) btn.textContent = r.round >= MATCH.rounds ? 'ИТОГИ МАТЧА' : 'СЛЕДУЮЩИЙ РАУНД';
 }
 
@@ -4249,6 +4941,8 @@ function renderMatchEnd() {
     m.totalFrags.ussr + ' — ' + m.totalFrags.axis + '.';
   if (st) {
     st.innerHTML = '<li><span>Счёт раундов</span><b>' + m.roundWins.ussr + ' : ' + m.roundWins.axis + '</b></li>' +
+      (MATCH.mode === 'ctf' && m.flagCaptures
+        ? '<li><span>Флагов захвачено</span><b>' + m.flagCaptures.ussr + ' : ' + m.flagCaptures.axis + '</b></li>' : '') +
       '<li><span>Всего фрагов</span><b>' + m.totalFrags.ussr + ' : ' + m.totalFrags.axis + '</b></li>' +
       '<li><span>Твои фраги</span><b>' + m.kills + '</b></li>' +
       '<li><span>Твои смерти</span><b>' + m.deaths + '</b></li>' +
@@ -4286,6 +4980,14 @@ function bindUi() {
     const b = e.target.closest('[data-map]'); if (!b) return;
     if (b.dataset.map === MATCH.map) return;
     applyMap(b.dataset.map);
+    saveConfig();
+  });
+  const modep = $('modePick');
+  if (modep) modep.addEventListener('click', e => {
+    const b = e.target.closest('[data-mode]'); if (!b) return;
+    if (b.dataset.mode === MATCH.mode) return;
+    MATCH.mode = b.dataset.mode === 'ctf' ? 'ctf' : 'tdm';
+    applyMap(MATCH.map);          /* пересобрать мир: с флагами или без */
     saveConfig();
   });
   const cg = $('classGrid');
@@ -4337,6 +5039,9 @@ function tick(dt) {
     updateEffects(dt);
   }
 
+  /* флаги: анимация всегда, захват — только в бою */
+  updateFlags(dt);
+
   /* медленный облёт карты в меню */
   if (MATCH.phase === 'menu' || MATCH.phase === 'matchEnd') {
     menuT += dt;
@@ -4382,7 +5087,11 @@ window.__DBG = {
   MATCH: MATCH, PLAYER: PLAYER, BOTS: BOTS, ENEMIES: ENEMIES, PICKUPS: PICKUPS,
   LEVEL: LEVEL, WEAPONS: WEAPONS, CLASSES: CLASSES, GAME_CFG: GAME_CFG, MAP_DEF: MAP_DEF,
   MAPS: MAPS, MAP_ORDER: MAP_ORDER, selectMap: selectMap, applyMap: applyMap, buildMap: buildMap, placeLoot: placeLoot,
+  FLAGS: FLAGS, FLAG_CFG: FLAG_CFG, FLAG_SPOTS: FLAG_SPOTS, captureFlag: captureFlag, resetFlags: resetFlags,
+  buildFlags: buildFlags, canCapture: canCapture, renderTeamSelect: renderTeamSelect, updateFlags: updateFlags,
+  NAV: NAV, flagNavPoint: flagNavPoint,
   teamSpawnPoint: teamSpawnPoint, spawnYaw: spawnYaw, solidAt: solidAt,
+  losClear: losClear, wallDist: wallDist, botPickTarget: botPickTarget,
   STATS: STATS, camera: camera, scene: scene, renderer: renderer,
   MORTARS: MORTARS, SHELLS: SHELLS, GRENADES: GRENADES,
   startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon,
