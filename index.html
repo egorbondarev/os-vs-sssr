@@ -192,10 +192,30 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
 #flash { background: #fff; opacity: 0; }
 #vign { box-shadow: inset 0 0 200px rgba(0, 0, 0, .28); z-index: 2; }
 #hurt { background: radial-gradient(ellipse at center, rgba(180, 20, 10, 0) 45%, rgba(180, 20, 10, .85) 100%); opacity: 0; transition: opacity .18s ease; z-index: 3; }
-#crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 4; }
+#crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 4; transition: transform .12s ease-out, opacity .1s linear; }
 #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(255, 255, 255, .85); box-shadow: 0 0 2px rgba(0, 0, 0, .8); }
 #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
 #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
+/* прицеливание ПКМ: марка сужается и желтеет, в оптике — прячется под сетку */
+#crosshair.ads { transform: scale(.55); }
+#crosshair.ads::before, #crosshair.ads::after { background: rgba(255, 214, 130, .95); }
+#crosshair.scope { opacity: 0; }
+
+/* ---------------- оптика снайперки (ПКМ) ---------------- */
+#scope {
+  position: absolute; left: 50%; top: 50%; width: 74vmin; height: 74vmin; margin: -37vmin 0 0 -37vmin;
+  border-radius: 50%; border: 3px solid #05070a; z-index: 5; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 120vmax rgba(2, 4, 7, .985), inset 0 0 52px 16px rgba(0, 0, 0, .88);
+  will-change: opacity;
+}
+#scope::before, #scope::after { content: ""; position: absolute; background: rgba(8, 11, 14, .92); }
+#scope::before { left: 0; right: 0; top: 50%; height: 1.6px; margin-top: -.8px; }
+#scope::after { top: 0; bottom: 0; left: 50%; width: 1.6px; margin-left: -.8px; }
+#scope > i {
+  position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%; background: #e2503c; box-shadow: 0 0 7px rgba(226, 80, 60, .85); z-index: 1;
+}
+
 #lockNote { position: absolute; left: 50%; top: 132px; transform: translateX(-50%); z-index: 20; padding: 7px 16px; border-radius: 9px; background: rgba(6, 9, 13, .85); border: 1px solid var(--line); font-size: 13px; pointer-events: none; }
 
 .stats { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 14px 0 6px; }
@@ -300,6 +320,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
     <div id="toast"></div>
     <div id="hint"></div>
     <div id="crosshair"></div>
+    <div id="scope"><i></i></div>
     <div id="flash"></div>
     <div id="vign"></div>
     <div id="hurt"></div>
@@ -324,6 +345,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
       <ul class="keys">
         <li><kbd>W A S D</kbd><span>движение</span></li>
         <li><kbd>ЛКМ</kbd><span>выстрел</span></li>
+        <li><kbd>ПКМ</kbd><span>прицеливание</span></li>
         <li><kbd>1 — 6</kbd><span>оружие</span></li>
         <li><kbd>R</kbd><span>перезарядка</span></li>
         <li><kbd>G</kbd><span>способность класса</span></li>
@@ -1077,6 +1099,7 @@ const $ = id => document.getElementById(id);
 const els = {
   stage: $('stage'), cv: $('cv'), hud: $('hud'),
   toast: $('toast'), hint: $('hint'), cross: $('crosshair'), flash: $('flash'),
+  scope: $('scope'),
   vign: $('vign'), hurt: $('hurt'), lockNote: $('lockNote'),
   menu: $('menu'), teamSel: $('teamSel'), buy: $('buy'), pause: $('pause'),
   roundEnd: $('roundEnd'), matchEnd: $('matchEnd')
@@ -3320,7 +3343,7 @@ const PLAYER = {
   weapon: '', fireCd: 0, reloading: 0, reloadDur: 0,
   invuln: 0, bob: 0, bobT: 0, recoil: 0, kick: 0,
   respawnT: 0, abilityCd: 0, lastHitBy: null, sprint: false,
-  strafeLean: 0, steps: 0,
+  strafeLean: 0, steps: 0, aim: 0,
   weapons: {}
 };
 WEAPON_IDS.forEach(id => { PLAYER.weapons[id] = { owned: false, mag: 0, reserve: 0 }; });
@@ -3328,6 +3351,61 @@ WEAPON_IDS.forEach(id => { PLAYER.weapons[id] = { owned: false, mag: 0, reserve:
 const keys = {};
 const MOUSE = { down: false, right: false, locked: false, sens: 1.0 };
 let shaking = 0;
+
+/* ---------------- прицеливание (ПКМ) ----------------
+   IRON — прицельные приспособления модели (вид от первого лица):
+   s — высота прицельной линии от оси ствола (в юнитах модели);
+   fz/fb — где стоит мушка и от какой высоты она растёт;
+   rz/rb — где стоит целик с прорезью и от какой высоты растут его стойки;
+   gap — полуширина прорези, pw — ширина стойки целика.
+   В прицеле ствол поднимается на -s, поэтому верх мушки и верх стоек
+   целика ложатся точно на центр экрана, а между стойками видна мушка. */
+const IRON = {
+  pistol:  { s: 5.9,  fz: -18, fb: 4.6,  rz: 2, rb: 4.6,  gap: 2.0, pw: 1.2 },
+  smg:     { s: 6.3,  fz: -34, fb: 2.1,  rz: 4, rb: 5.1,  gap: 1.8, pw: 1.2 },
+  rifle:   { s: 6.3,  fz: -42, fb: 1.9,  rz: 4, rb: 5.3,  gap: 1.8, pw: 1.2 },
+  lmg:     { s: 6.65, fz: -42, fb: 2.8,  rz: 6, rb: 5.75, gap: 2.0, pw: 1.2 },
+  shotgun: { s: 6.0,  fz: -36, fb: 4.7,  rz: 4, rb: 3.5,  gap: 1.8, pw: 1.2 },
+  sniper:  { s: 7.5,  fz: -42, fb: 5.0,  rz: 4, rb: 6.0,  gap: 1.8, pw: 1.2 }
+};
+let SIGHTMAT = null;   /* общий неосвещённый материал прицельных приспособлений */
+function addSights(g, steel, kind) {
+  const c = IRON[kind];
+  if (!c) return;
+  /* мушка и целик — тёмные и не зависят от солнца/фонаря: на ярком фоне и на
+     светлом корпусе они читаются одинаково (обычный материал под солнцем 2.55
+     выбеливался до серого и сливался с фоном) */
+  if (!SIGHTMAT) SIGHTMAT = new THREE.MeshBasicMaterial({ color: 0x07090c });
+  g.add(box(1.4, c.s - c.fb, 2.2, SIGHTMAT, 0, (c.s + c.fb) / 2, c.fz));       /* мушка */
+  const px = c.gap + c.pw / 2, ph = c.s - c.rb, py = (c.s + c.rb) / 2;
+  g.add(box(c.pw, ph, 2, SIGHTMAT, -px, py, c.rz));                            /* целик: левая стойка */
+  g.add(box(c.pw, ph, 2, SIGHTMAT, px, py, c.rz));                             /* целик: правая стойка */
+}
+
+const FOV_BASE = 78;
+const ADS = {
+  pistol:  { fov: 62, sens: .72, spreadK: .52, moveK: .80, sight: IRON.pistol.s, z: -34, rate: .15 },
+  smg:     { fov: 57, sens: .64, spreadK: .55, moveK: .72, sight: IRON.smg.s, z: -32, rate: .16 },
+  rifle:   { fov: 54, sens: .60, spreadK: .50, moveK: .68, sight: IRON.rifle.s, z: -32, rate: .16 },
+  lmg:     { fov: 58, sens: .62, spreadK: .62, moveK: .62, sight: IRON.lmg.s, z: -32, rate: .20 },
+  shotgun: { fov: 64, sens: .72, spreadK: .82, moveK: .76, sight: IRON.shotgun.s, z: -34, rate: .18 },
+  sniper:  { fov: 22, sens: .30, spreadK: .10, moveK: .58, sight: IRON.sniper.s, z: -32, rate: .15, scope: true }
+};
+function adsCfg() {
+  const w = WEAPONS[PLAYER.weapon];
+  return ADS[(w && w.view) || 'rifle'] || ADS.rifle;
+}
+function aimEase() { const a = PLAYER.aim; return a * a * (3 - 2 * a); }
+/* куда встаёт оружие в прицеле (в системе координат камеры) */
+function adsGunPos(cfg, out) {
+  if (cfg.scope) return out.set(30, -46, -32);          /* оптика: винтовка уходит из кадра */
+  return out.set(0, -(cfg.sight || 5), cfg.z || -32);
+}
+function muzzleLocal(out) {
+  const cfg = adsCfg(), a = aimEase();
+  const ay = cfg.scope ? -4 : -(cfg.sight || 5), az = cfg.scope ? -40 : (cfg.z || -32) - 24;
+  return out.set(lerp(24, 0, a), lerp(-16, ay, a), lerp(-70, az, a));
+}
 
 /* ---------------- столкновения ---------------- */
 function circleRect(cx, cy, r, R) {
@@ -3465,8 +3543,10 @@ function buildViewGun(kind) {
   if (!anyWeapon() || !kind) return;
   kind = (WEAPONS[kind] && WEAPONS[kind].view) || kind;
   const g = new THREE.Group();
-  const dark = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0x5a626a, roughness: .5, metalness: .45, flatShading: true });
-  const steel = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0xb8c0c8, roughness: .3, metalness: .75, flatShading: true });
+  /* металл не зеркальный: ближе к прицелу фонарь у камеры (LIGHTS.lamp) бьёт в заднюю
+     грань ствольной коробки — при metalness .75/roughness .3 она выгорала в белое */
+  const dark = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0x5a626a, roughness: .62, metalness: .28, flatShading: true });
+  const steel = new THREE.MeshStandardMaterial({ map: TEXCACHE.metal || (TEXCACHE.metal = TEX.metal()), color: 0xa8b0b8, roughness: .55, metalness: .35, flatShading: true });
   const wood = new THREE.MeshStandardMaterial({ map: TEXCACHE.wood || (TEXCACHE.wood = TEX.wood()), color: 0xc08448, roughness: .72, metalness: .05, flatShading: true });
   const glove = new THREE.MeshStandardMaterial({ map: TEXCACHE.fabric || (TEXCACHE.fabric = TEX.fabric()), color: 0x3a332a, roughness: .95, metalness: 0, flatShading: true });
   const rp = (m, axis) => m.rotateX(axis === undefined ? Math.PI / 2 : axis);
@@ -3477,14 +3557,14 @@ function buildViewGun(kind) {
     g.add(box(5, 13, 7, dark, 0, -8, 2));
     g.add(box(2.2, 2.2, 13, steel, 0, 1.4, -21));
     g.add(box(4.6, 3.2, 2.4, steel, 0, -3.2, -6));
-    g.add(box(1.6, 2.6, 1.6, steel, 0, 4.6, -18));
+    addSights(g, steel, 'pistol');
     g.add(box(7.2, 10, 8.5, glove, 0.4, -10, 2.4));
     g.add(box(4.2, 5.5, 7, glove, 2.6, -5, -1.5));
   } else if (kind === 'smg') {
     g.add(box(5.5, 7, 30, dark, 0, 0, -8));
     g.add(box(6, 3, 30, steel, 0, 3.6, -8));
     g.add(cyl(1.6, 14, steel, 0, 0.5, -30, 8).rotateX(Math.PI / 2));
-    g.add(box(1.6, 1.6, 3, steel, 0, 3.2, -34));
+    addSights(g, steel, 'smg');
     g.add(cyl(6.5, 5, mat('metal', 0x2a2e32, .6, .5), 0, -6, -6, 12).rotateZ(Math.PI / 2));
     g.add(box(4.5, 10, 5, dark, 0, -9, 6));
     g.add(box(4, 3, 2.4, steel, 0, -3, 2));
@@ -3496,8 +3576,7 @@ function buildViewGun(kind) {
     g.add(box(5.5, 3, 32, steel, 0, 3.8, -10));
     g.add(cyl(1.4, 30, steel, 0, 0.5, -34, 8).rotateX(Math.PI / 2));
     g.add(box(2.4, 2.4, 4, steel, 0, 0.5, -51));
-    g.add(box(1.4, 1.6, 3, steel, 0, 3.6, -42));
-    g.add(box(1.4, 1.6, 2, steel, 0, 3.6, 2));
+    addSights(g, steel, 'rifle');
     g.add(box(6, 6, 18, wood, 0, -1, -28));
     g.add(box(5, 11, 9, dark, 0, -9.5, -4));
     g.add(box(4.5, 11, 5, dark, 0, -10, 8));
@@ -3511,6 +3590,7 @@ function buildViewGun(kind) {
     g.add(box(6, 12, 12, mat('metal', 0x2a2e32, .6, .5), 0, -7, -4));
     g.add(cyl(2.2, 36, steel, 0, 0.6, -34, 8).rotateX(Math.PI / 2));
     g.add(cyl(3, 6, steel, 0, 0.6, -54, 12).rotateX(Math.PI / 2));
+    addSights(g, steel, 'lmg');
     g.add(box(6, 6, 18, wood, 0, -1.5, -28));
     g.add(box(4.5, 10, 5, dark, 0, -9, 6));
     g.add(box(5, 8, 12, wood, 0, -1.5, 14));
@@ -3522,7 +3602,7 @@ function buildViewGun(kind) {
     g.add(cyl(2.2, 40, steel, 0, 2.5, -18, 8).rotateX(Math.PI / 2));
     g.add(cyl(1.8, 30, steel, 0, -2.5, -18, 8).rotateX(Math.PI / 2));
     g.add(box(6, 6, 20, wood, 0, -1, -26));
-    g.add(box(1.6, 1.6, 3, steel, 0, 3.6, -36));
+    addSights(g, steel, 'shotgun');
     g.add(box(4.5, 10, 5, wood, 0, -9, 6));
     g.add(box(5, 8, 14, wood, 0, -2, 16));
     g.add(box(7.2, 10, 8.5, glove, 0.5, -11, 6));
@@ -3542,6 +3622,50 @@ function buildViewGun(kind) {
   VIEWGUN.add(g);
   viewGunMesh = g;
 }
+
+/* ---------------- прицеливание: состояние, камера, оружие в руках ---------------- */
+function updateAim(dt) {
+  const st = wcur();
+  const can = !!(MOUSE.right && MOUSE.locked && MATCH.phase === 'live' && !MATCH.paused &&
+    PLAYER.respawnT <= 0 && PLAYER.reloading <= 0 && st && st.owned);
+  const rate = 1 / (adsCfg().rate || .16);
+  PLAYER.aim = clamp(PLAYER.aim + (can ? rate : -rate * 1.45) * dt, 0, 1);
+  applyAim();
+  layoutViewGun();
+}
+function applyAim() {
+  const cfg = adsCfg(), a = aimEase();
+  const fov = lerp(FOV_BASE, cfg.fov, a);
+  if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  if (els.scope) {
+    const so = cfg.scope ? clamp((a - .3) / .55, 0, 1) : 0;
+    els.scope.style.opacity = so.toFixed(3);
+  }
+  if (els.cross) {
+    els.cross.classList.toggle('ads', a > .45);
+    els.cross.classList.toggle('scope', !!(cfg.scope && a > .55));
+  }
+}
+/* оружие в руках: от бедра (справа внизу) к прицелу (ровно по центру) */
+function layoutViewGun() {
+  if (!viewGunMesh) return;
+  const cfg = adsCfg(), a = aimEase();
+  const rl = PLAYER.reloading > 0 ? Math.sin((1 - PLAYER.reloading / PLAYER.reloadDur) * Math.PI) : 0;
+  const sway = 1 - a * .85;
+  const hipX = 24 + Math.sin(PLAYER.bobT * .5) * 1.2 * sway;
+  const hipY = -18 + Math.sin(PLAYER.bobT) * 1.0 * sway - rl * 12;
+  const hipZ = -46 + PLAYER.recoil * 5;
+  const ads = adsGunPos(cfg, _tmpV3);
+  const adsY = ads.y - rl * 9, adsZ = ads.z + PLAYER.recoil * 2;
+  viewGunMesh.position.set(lerp(hipX, ads.x, a), lerp(hipY, adsY, a), lerp(hipZ, adsZ, a));
+  viewGunMesh.rotation.y = -.10 * (1 - a);
+  viewGunMesh.rotation.x = rl * .9 + PLAYER.recoil * lerp(.12, .035, a);
+  viewGunMesh.visible = !(cfg.scope && a > .82);
+  /* свет у оружия едет вместе с ним (тот же относительный офсет +8/+12/+18, что и от бедра),
+     чтобы блик не засвечивал прицел */
+  VIEWLIGHT.position.set(viewGunMesh.position.x + 8, viewGunMesh.position.y + 12, viewGunMesh.position.z + 18);
+}
+const _tmpV3 = new THREE.Vector3();
 
 /* ---------------- эффекты ---------------- */
 const PARTS = [];
@@ -3676,19 +3800,23 @@ function fireWeapon() {
   STATS.shots++;
   PLAYER.fireCd = w.cd;
   PLAYER.recoil = 1;
-  PLAYER.kick += w.pellets > 1 ? .04 : .018;
-  shaking = Math.max(shaking, w.pellets > 1 ? 2.4 : 1.8);
+  const ae = aimEase(), adsK = 1 - ae * .45;
+  PLAYER.kick += (w.pellets > 1 ? .04 : .018) * adsK;
+  shaking = Math.max(shaking, (w.pellets > 1 ? 2.4 : 1.8) * (1 - ae * .4));
 
   const pellets = w.pellets || 1;
-  const muzzleWorld = new THREE.Vector3(24, -16, -70).applyMatrix4(camera.matrixWorld);
-  MUZZLE.position.copy(new THREE.Vector3(24, -16, -70));
+  const mp = muzzleLocal(new THREE.Vector3());
+  const muzzleWorld = mp.clone().applyMatrix4(camera.matrixWorld);
+  MUZZLE.position.copy(mp);
   MUZZLE.intensity = 5;
-  muzzleSprite.position.copy(new THREE.Vector3(24, -16, -72));
+  muzzleSprite.position.copy(mp);
+  muzzleSprite.position.z -= 2;
   muzzleSprite.material.opacity = .95;
   muzzleSprite.scale.setScalar(w.pellets > 1 ? 70 : 46);
 
+  const spreadK = lerp(1, adsCfg().spreadK, ae);   /* в прицеле разброс меньше */
   for (let i = 0; i < pellets; i++) {
-    const spread = w.spread * (pellets > 1 ? rand(.4, 1) : 1);
+    const spread = w.spread * spreadK * (pellets > 1 ? rand(.4, 1) : 1);
     const yaw = PLAYER.yaw + rand(-spread, spread);
     const pitch = PLAYER.pitch + rand(-spread, spread);
     const dx = Math.cos(yaw), dy = Math.sin(yaw);
@@ -3745,6 +3873,7 @@ function switchWeapon(k) {
   if (PLAYER.weapon === k) return;
   PLAYER.weapon = k;
   PLAYER.reloading = 0;
+  PLAYER.aim = 0;
   PLAYER.fireCd = Math.max(PLAYER.fireCd, .2);
   buildViewGun(k);
   sfx.swap();
@@ -3795,6 +3924,7 @@ function takePickup(p) {
       st.reserve = w.magSize * 3;
       PLAYER.weapon = t;
       PLAYER.reloading = 0;
+      PLAYER.aim = 0;
       buildViewGun(t);
       buildWeaponSlots();
     } else {
@@ -3993,27 +4123,31 @@ function bindInput() {
     if (e.code === 'Space') e.preventDefault();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; MOUSE.down = false; });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; MOUSE.down = false; MOUSE.right = false; });
 
   els.cv.addEventListener('mousedown', e => {
     if (MATCH.phase !== 'live') return;
     if (!MOUSE.locked) { requestLock(); return; }
     if (e.button === 0) { MOUSE.down = true; fireWeapon(); }
+    else if (e.button === 2) { MOUSE.right = true; }
   });
   window.addEventListener('mouseup', e => {
     if (e.button === 0) MOUSE.down = false;
+    else if (e.button === 2) MOUSE.right = false;
   });
   els.cv.addEventListener('contextmenu', e => e.preventDefault());
 
   document.addEventListener('mousemove', e => {
     if (!MOUSE.locked || MATCH.phase !== 'live') return;
-    const s = 0.0022 * MOUSE.sens;
+    /* в прицеле мышь ведёт медленнее — множитель из ADS */
+    const s = 0.0022 * MOUSE.sens * lerp(1, adsCfg().sens, aimEase());
     PLAYER.yaw += e.movementX * s;
     PLAYER.pitch = clamp(PLAYER.pitch - e.movementY * s, -1.45, 1.45);
   });
 
   document.addEventListener('pointerlockchange', () => {
     MOUSE.locked = document.pointerLockElement === els.cv;
+    if (!MOUSE.locked) { MOUSE.right = false; MOUSE.down = false; }
     els.lockNote.classList.toggle('hidden', MOUSE.locked || MATCH.phase !== 'live');
   });
 }
@@ -4023,6 +4157,8 @@ function requestLock() {
 
 /* ---------------- обновление игрока ---------------- */
 function updatePlayer(dt) {
+  /* прицеливание (ПКМ): тянем прогресс к 1 или к 0 и обновляем FOV/марку */
+  updateAim(dt);
   /* возрождение после гибели */
   if (PLAYER.respawnT > 0) {
     PLAYER.respawnT -= dt;
@@ -4048,9 +4184,10 @@ function updatePlayer(dt) {
   if (keys.KeyS || keys.ArrowDown) my -= 1;
   if (keys.KeyD || keys.ArrowRight) mx += 1;
   if (keys.KeyA || keys.ArrowLeft) mx -= 1;
-  PLAYER.sprint = !!(keys.ShiftLeft || keys.ShiftRight);
+  PLAYER.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && !MOUSE.right;
 
-  const sp = PLAYER.sprint ? 420 : 250;
+  const ae = aimEase(), adsMove = lerp(1, adsCfg().moveK, ae);
+  const sp = (PLAYER.sprint ? 420 : 250) * adsMove;
   if (mx || my) {
     const len = Math.hypot(mx, my);
     const fwd = { x: Math.cos(PLAYER.yaw), y: Math.sin(PLAYER.yaw) };
@@ -4059,7 +4196,7 @@ function updatePlayer(dt) {
     const vy = (fwd.y * my + right.y * mx) / len * sp;
     movePlayer(vx * dt / S, vy * dt / S);
     PLAYER.bobT += dt * (PLAYER.sprint ? 18 : 12);
-    PLAYER.bob = lerp(PLAYER.bob, PLAYER.sprint ? 4.2 : 2.6, dt * 6);
+    PLAYER.bob = lerp(PLAYER.bob, (PLAYER.sprint ? 4.2 : 2.6) * (1 - ae * .75), dt * 6);
     PLAYER.steps += dt;
     if (PLAYER.steps > (PLAYER.sprint ? .23 : .34)) { PLAYER.steps = 0; sfx.step(); }
   } else {
@@ -4067,16 +4204,8 @@ function updatePlayer(dt) {
     PLAYER.bobT += dt * 1.4;
   }
 
-  /* покачивание оружия */
-  if (viewGunMesh) {
-    const rl = PLAYER.reloading > 0 ? Math.sin((1 - PLAYER.reloading / PLAYER.reloadDur) * Math.PI) : 0;
-    viewGunMesh.position.set(
-      24 + Math.sin(PLAYER.bobT * .5) * 1.2,
-      -18 + Math.sin(PLAYER.bobT) * 1.0 - rl * 12,
-      -46 + PLAYER.recoil * 5
-    );
-    viewGunMesh.rotation.x = rl * .9 + PLAYER.recoil * .12;
-  }
+  /* оружие в руках: от бедра к прицелу */
+  layoutViewGun();
   if (MOUSE.down && PLAYER.fireCd <= 0) {
     const w = wcfg();
     if (w.auto) fireWeapon();
@@ -4717,6 +4846,7 @@ function endRound(winner) {
   };
   if (document.exitPointerLock) document.exitPointerLock();
   MOUSE.down = false;
+  MOUSE.right = false;
   showScreen('roundEnd');
   renderRoundEnd();
 }
@@ -4750,6 +4880,8 @@ function returnToMenu() {
   MATCH.phase = 'menu';
   MATCH.paused = false;
   if (document.exitPointerLock) document.exitPointerLock();
+  MOUSE.down = false; MOUSE.right = false;
+  PLAYER.aim = 0;
   despawnAllBots();
   CLEAR_COMBAT_FX();
   clearPickups();
@@ -5159,6 +5291,7 @@ function togglePause() {
     showScreen('pause');
     if (document.exitPointerLock) document.exitPointerLock();
     MOUSE.down = false;
+    MOUSE.right = false;
   } else {
     hideScreens();
     els.hud.classList.remove('hidden');
@@ -5216,6 +5349,8 @@ function bindUi() {
 /* ---------------- главный цикл ---------------- */
 let lastT = 0, menuT = 0;
 function tick(dt) {
+  /* прицел (ПКМ) живёт и вне боя: на паузе, в закупке и на экране раунда плавно отпускаем его */
+  if (MATCH.phase !== 'live' || MATCH.paused) updateAim(dt);
   if (MATCH.phase === 'live' && !MATCH.paused) {
     MATCH.liveT -= dt;
     updatePlayer(dt);
@@ -5285,7 +5420,7 @@ function boot() {
 
 /* ---------------- отладочный хэндл (для проверок) ---------------- */
 window.__DBG = {
-  MATCH: MATCH, PLAYER: PLAYER, BOTS: BOTS, ENEMIES: ENEMIES, PICKUPS: PICKUPS,
+  MATCH: MATCH, PLAYER: PLAYER, MOUSE: MOUSE, BOTS: BOTS, ENEMIES: ENEMIES, PICKUPS: PICKUPS,
   LEVEL: LEVEL, WEAPONS: WEAPONS, CLASSES: CLASSES, GAME_CFG: GAME_CFG, MAP_DEF: MAP_DEF,
   MAPS: MAPS, MAP_ORDER: MAP_ORDER, selectMap: selectMap, applyMap: applyMap, buildMap: buildMap, placeLoot: placeLoot,
   FLAGS: FLAGS, FLAG_CFG: FLAG_CFG, FLAG_SPOTS: FLAG_SPOTS, captureFlag: captureFlag, resetFlags: resetFlags,
@@ -5303,6 +5438,7 @@ window.__DBG = {
   spawnBot: spawnBot, hurtBot: hurtBot, grantIfBroke: grantIfBroke,
   hurtPlayer: hurtPlayer, playerDown: playerDown, respawnPlayer: respawnPlayer,
   giveMoney: function (n) { MATCH.money = n; },
+  switchWeapon: switchWeapon,
   botCount: function () { return ENEMIES.filter(function (e) { return !e.dead; }).length; },
   aliveByTeam: function (t) { return ENEMIES.filter(function (e) { return !e.dead && e.team === t; }).length; },
   readyBots: function () { return BOTS.length; },
