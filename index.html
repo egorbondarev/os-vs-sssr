@@ -3369,7 +3369,7 @@ const IRON = {
   sniper:  { s: 7.5,  fz: -42, fb: 5.0,  rz: 4, rb: 6.0,  gap: 1.8, pw: 1.2 }
 };
 let SIGHTMAT = null;   /* общий неосвещённый материал прицельных приспособлений */
-function addSights(g, steel, kind) {
+function addSights(g, kind) {
   const c = IRON[kind];
   if (!c) return;
   /* мушка и целик — тёмные и не зависят от солнца/фонаря: на ярком фоне и на
@@ -3557,14 +3557,14 @@ function buildViewGun(kind) {
     g.add(box(5, 13, 7, dark, 0, -8, 2));
     g.add(box(2.2, 2.2, 13, steel, 0, 1.4, -21));
     g.add(box(4.6, 3.2, 2.4, steel, 0, -3.2, -6));
-    addSights(g, steel, 'pistol');
+    addSights(g, 'pistol');
     g.add(box(7.2, 10, 8.5, glove, 0.4, -10, 2.4));
     g.add(box(4.2, 5.5, 7, glove, 2.6, -5, -1.5));
   } else if (kind === 'smg') {
     g.add(box(5.5, 7, 30, dark, 0, 0, -8));
     g.add(box(6, 3, 30, steel, 0, 3.6, -8));
     g.add(cyl(1.6, 14, steel, 0, 0.5, -30, 8).rotateX(Math.PI / 2));
-    addSights(g, steel, 'smg');
+    addSights(g, 'smg');
     g.add(cyl(6.5, 5, mat('metal', 0x2a2e32, .6, .5), 0, -6, -6, 12).rotateZ(Math.PI / 2));
     g.add(box(4.5, 10, 5, dark, 0, -9, 6));
     g.add(box(4, 3, 2.4, steel, 0, -3, 2));
@@ -3576,7 +3576,7 @@ function buildViewGun(kind) {
     g.add(box(5.5, 3, 32, steel, 0, 3.8, -10));
     g.add(cyl(1.4, 30, steel, 0, 0.5, -34, 8).rotateX(Math.PI / 2));
     g.add(box(2.4, 2.4, 4, steel, 0, 0.5, -51));
-    addSights(g, steel, 'rifle');
+    addSights(g, 'rifle');
     g.add(box(6, 6, 18, wood, 0, -1, -28));
     g.add(box(5, 11, 9, dark, 0, -9.5, -4));
     g.add(box(4.5, 11, 5, dark, 0, -10, 8));
@@ -3590,7 +3590,7 @@ function buildViewGun(kind) {
     g.add(box(6, 12, 12, mat('metal', 0x2a2e32, .6, .5), 0, -7, -4));
     g.add(cyl(2.2, 36, steel, 0, 0.6, -34, 8).rotateX(Math.PI / 2));
     g.add(cyl(3, 6, steel, 0, 0.6, -54, 12).rotateX(Math.PI / 2));
-    addSights(g, steel, 'lmg');
+    addSights(g, 'lmg');
     g.add(box(6, 6, 18, wood, 0, -1.5, -28));
     g.add(box(4.5, 10, 5, dark, 0, -9, 6));
     g.add(box(5, 8, 12, wood, 0, -1.5, 14));
@@ -3602,7 +3602,7 @@ function buildViewGun(kind) {
     g.add(cyl(2.2, 40, steel, 0, 2.5, -18, 8).rotateX(Math.PI / 2));
     g.add(cyl(1.8, 30, steel, 0, -2.5, -18, 8).rotateX(Math.PI / 2));
     g.add(box(6, 6, 20, wood, 0, -1, -26));
-    addSights(g, steel, 'shotgun');
+    addSights(g, 'shotgun');
     g.add(box(4.5, 10, 5, wood, 0, -9, 6));
     g.add(box(5, 8, 14, wood, 0, -2, 16));
     g.add(box(7.2, 10, 8.5, glove, 0.5, -11, 6));
