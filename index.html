@@ -675,7 +675,7 @@ const MAPS = {
         [0xffe6b0, 0.5, 620, 86, 400, 200],
         [0xffe6b0, 0.45, 620, 86, 400, 470],
         [0xfff0c8, 0.55, 680, 500, 430, 330],
-        [0xffe6b0, 0.5, 640, 880, 430, 340],
+        [0xffe6b0, 0.5, 640, 906, 430, 446],
         [0xbfe4ff, 0.4, 520, 500, 380, 80]
       ]
     },
@@ -723,7 +723,7 @@ const MAPS = {
       { type: 'barrier', x: 812, y: 486, w: 104, h: 26 },
       { type: 'lamp', x: 86, y: 200, w: 12, h: 12 },
       { type: 'lamp', x: 500, y: 330, w: 12, h: 12 },
-      { type: 'lamp', x: 880, y: 340, w: 12, h: 12 }
+      { type: 'lamp', x: 906, y: 446, w: 12, h: 12 }
     ],
     /* спавн СССР — в переулке (левый край) */
     ussrSpawns: [
@@ -1485,21 +1485,34 @@ function propContainer(p) {
   g.add(box(w + 8, 14, d + 8, mat('metal', 0x3a4248, .7, .5), 0, h, 0));
   return g;
 }
+/* мешки с песком: ряды кладки с перевязкой; верх кладки — SANDBAG_TOP (см) */
+const SANDBAG_ROWS = 3, SANDBAG_LIFT = 22, SANDBAG_H = 26;
+const SANDBAG_TOP = SANDBAG_ROWS * SANDBAG_LIFT + 4;      /* 70 см */
 function propSandbag(p) {
   const g = new THREE.Group();
   const w = p.w * S, d = p.h * S;
   const alongX = w >= d;
-  const span = alongX ? w : d;
-  const per = Math.max(2, Math.round(span / 42));
-  const rows = 3;
+  const span = alongX ? w : d, thick = alongX ? d : w;
   const bagM = mat('fabric', 0xcdb277, .98);
-  for (let r = 0; r < rows; r++) {
-    const off = r % 2 ? span / per / 2 : 0;
-    for (let i = 0; i < per + (r % 2 ? 0 : 0); i++) {
-      const t = -span / 2 + (i + .5) * (span / per) + off * 0;
-      const x = alongX ? t : rand(-w / 6, w / 6);
-      const z = alongX ? rand(-d / 6, d / 6) : t;
-      g.add(sphere(22, bagM, x, 15 + r * 27, z)).scale.set(1, .62, 1.15);
+  const bagM2 = mat('fabric', 0xb89f62, .98);
+  const per = Math.max(2, Math.round(span / 46));
+  const step = span / per;
+  const across = Math.max(1, Math.round(thick / 40));
+  const bagL = step * 1.06, bagT = thick / across * 1.06;
+  for (let r = 0; r < SANDBAG_ROWS; r++) {
+    const off = r % 2 ? step / 2 : 0;
+    const n = r % 2 ? per - 1 : per;
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < across; k++) {
+        const t = -span / 2 + step * (i + .5) + off;
+        const u = -thick / 2 + thick / across * (k + .5);
+        const x = alongX ? t : u, z = alongX ? u : t;
+        /* ВАЖНО: масштаб — у самого мешка; g.add() возвращает группу, а не мешок */
+        const bag = sphere(22, (i + r + k) % 2 ? bagM : bagM2, x, SANDBAG_H / 2 + r * SANDBAG_LIFT, z);
+        bag.scale.set(alongX ? bagL : bagT, SANDBAG_H, alongX ? bagT : bagL);
+        bag.rotation.y = rand(-.07, .07);
+        g.add(bag);
+      }
     }
   }
   return g;
@@ -1512,20 +1525,56 @@ function propBarrel(p) {
   g.add(cyl(r * 1.04, 8, mat('metal', 0x8a3e1e, .7, .4), 0, 26, 0, 12));
   return g;
 }
+/* военный грузовик: длина L вдоль локальной X, ширина W вдоль Z.
+   Если пятно коллизии вытянуто по Z (h > w), вся модель поворачивается на 90°,
+   чтобы кузов стоял ровно над своей коллизией. */
+const TRUCK_TOP = 214;
 function propTruck(p) {
   const g = new THREE.Group();
   const w = p.w * S, d = p.h * S;
-  const along = w > d;
-  const bw = along ? w : d, bd = along ? d : w;
+  const along = w >= d;
+  const L = along ? w : d, W = along ? d : w;
   const body = mat('metal', 0x6a8a4a, .75, .45);
-  g.add(box(bw * .42, 92, bd, body, -bw * .29, 78, 0));
-  g.add(box(bw * .52, 150, bd * .95, mat('metal', 0x557a3a, .8, .4), bw * .24, 110, 0));
-  g.add(box(bw * .16, 58, bd * .9, mat('metal', 0xa8d8ec, .35, .4), -bw * .44, 116, 0));
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-    const r = cyl(24, 16, mat(null, 0x22252a, .95), sx * (bw / 2 - 40), 24, sz * (bd / 2 - 12), 12);
-    r.rotation.x = Math.PI / 2;
-    g.add(r);
-  });
+  const cabM = mat('metal', 0x557a3a, .8, .4);
+  const tarpM = mat('fabric', 0x5a6e3c, .95);
+  const glass = mat('metal', 0xa8d8ec, .35, .4);
+  const dark = mat('metal', 0x2a2e32, .55, .5);
+
+  /* рама */
+  g.add(box(L * .94, 16, W * .6, dark, 0, 50, 0));
+
+  /* кузов: пол, борта, тент на дугах (корма — слева) */
+  const bedL = L * .56, bx = -L / 2 + 6 + bedL / 2;
+  g.add(box(bedL, 8, W, body, bx, 66, 0));
+  for (const s of [-1, 1]) g.add(box(bedL, 46, 8, body, bx, 92, s * (W / 2 - 4)));
+  g.add(box(8, 46, W, body, bx - bedL / 2 + 4, 92, 0));
+  g.add(box(bedL - 8, 10, W - 16, tarpM, bx, 128, 0));
+  for (let i = 0; i < 4; i++) {
+    const tx = bx - bedL / 2 + 14 + i * (bedL - 28) / 3;
+    g.add(box(9, 40, W - 18, tarpM, tx, 107, 0));
+  }
+
+  /* кабина (перед — справа) */
+  const hoodL = L * .13, cabL = L - bedL - hoodL - 18;
+  const cx = L / 2 - hoodL - 4 - cabL / 2;
+  g.add(box(cabL, 104, W * .94, cabM, cx, 62 + 52, 0));           /* двери */
+  g.add(box(cabL * .88, 48, W * .9, glass, cx - 1, 182, 0));      /* стёкла */
+  g.add(box(cabL * .96, 10, W * .94, cabM, cx - 1, 211, 0));      /* крыша */
+  /* капот, решётка, фары */
+  const nx = L / 2 - hoodL / 2 - 4;
+  g.add(box(hoodL, 64, W * .84, cabM, nx, 62 + 32, 0));
+  g.add(box(8, 46, W * .5, dark, L / 2 - 3, 96, 0));
+  for (const s of [-1, 1]) g.add(box(6, 16, 18, glass, L / 2 - 1, 108, s * (W / 2 - 34)));
+
+  /* колёса: передняя ось и задняя тележка */
+  for (const x of [L / 2 - hoodL * .6, -L / 2 + 76, -L / 2 + 148]) {
+    for (const s of [-1, 1]) {
+      const r = cyl(25, 20, dark, x, 25, s * (W / 2 - 10), 12);
+      r.rotation.x = Math.PI / 2;
+      g.add(r);
+    }
+  }
+  if (!along) g.rotation.y = Math.PI / 2;
   return g;
 }
 function propBarrier(p) {
@@ -1572,6 +1621,28 @@ const PROP_BUILDERS = {
   wall: propWall, crate: propCrate, container: propContainer, sandbag: propSandbag,
   barrel: propBarrel, truck: propTruck, barrier: propBarrier, shelf: propShelf, lamp: propLamp
 };
+
+/* Верх пропа в сантиметрах — выше него пули и взгляд проходят свободно.
+   Пропы, которых нет в таблице, блокируют на всю высоту (top = undefined). */
+const PROP_TOP = {
+  wall: p => (p.h3 || 320) + 6,
+  crate: p => Math.min(p.w, p.h) * S * 0.98,
+  container: () => 250,
+  sandbag: () => SANDBAG_TOP,
+  barrel: () => 110,
+  truck: () => TRUCK_TOP,
+  barrier: () => 98,
+  shelf: () => 190,
+  fence: () => 120,
+  bench: () => 98,
+  well: () => 230,
+  tree: p => 380 * (p.s || 1),
+  quay: () => 86
+};
+function propTop(p) {
+  const f = PROP_TOP[p.type];
+  return f ? f(p) : undefined;
+}
 
 /* ---------- уровень ---------- */
 const LEVEL = { solids: [], water: [], dock: [], props: [], built: false, key: '' };
@@ -1660,7 +1731,10 @@ function buildMap() {
     }
     /* здания считают коллизию сами, дорожные декали её не имеют */
     if (!g.userData.ownSolid && !g.userData.noSolid && p.solid !== false) {
-      LEVEL.solids.push({ x: p.x, y: p.y, w: p.w, h: p.h });
+      const sol = { x: p.x, y: p.y, w: p.w, h: p.h };
+      const top = propTop(p);
+      if (top !== undefined) sol.top = top;      /* низкий проп: пули летят выше */
+      LEVEL.solids.push(sol);
     }
     LEVEL.props.push({ p: p, mesh: g });
   });
@@ -1734,7 +1808,13 @@ function placeLoot() {
 /* общие геометрии, которые нельзя освобождать при пересборке мира */
 const SHARED_GEO = [GEO.box, GEO.plane, GEO.cyl8, GEO.cyl12, GEO.cone, GEO.sphere];
 
-function solidBox(x, y, w, h) { LEVEL.solids.push({ x: x, y: y, w: w, h: h }); }
+/* top — верх препятствия в см (необязательно). Без него стена блокирует
+   пули и взгляд на всю высоту (здания с крышей). */
+function solidBox(x, y, w, h, top) {
+  const s = { x: x, y: y, w: w, h: h };
+  if (top !== undefined) s.top = top;
+  LEVEL.solids.push(s);
+}
 
 /* детерминированный ГПСЧ: окна и мелочи не меняются при пересборке карты */
 function seedRnd(seed) {
@@ -2115,7 +2195,7 @@ function propChurch(p) {
       g.add(box(40 * S, 54, 5 * S, woodDarkM, mx, 74, mz - 5.5 * S));
       g.add(box(5 * S, 46, 10 * S, woodDarkM, mx - 17.5 * S, 23, mz));
       g.add(box(5 * S, 46, 10 * S, woodDarkM, mx + 17.5 * S, 23, mz));
-      solidBox(xx, yy - 6, 40, 12);
+      solidBox(xx, yy - 6, 40, 12, 104);          /* спинка лавки ~1 м */
     });
   });
 
@@ -2125,7 +2205,7 @@ function propChurch(p) {
   g.add(box(30 * S, 8, 12 * S, mat(null, 0xeae2ce, .8), ax, 104, az));
   g.add(box(5, 48, 5, goldM, ax, 132, az));
   g.add(box(26, 5, 5, goldM, ax, 142, az));
-  solidBox(686, 99, 28, 10);
+  solidBox(686, 99, 28, 10, 112);                 /* престол ~1.1 м */
   [-12, 12].forEach(dx => {
     g.add(cyl(2.5, 24, MAT_EMIT(0xffd890, 1.7), ax + dx * S, 120, az + 6, 8));
     const gl = glow(0xffd070, 40, .9); gl.position.set(ax + dx * S, 138, az + 6); g.add(gl);
@@ -2383,7 +2463,7 @@ function propShip(p) {
   g.add(box(4, 34, cd - 22, mat(null, 0x2c3f4a, .3, .5), cw / 2, 90 + 16, cz));
   g.add(cyl(24, 26, MAT_EMIT(0xffe0a0, 1.4), 0, 158 + 16, cz, 12));
   const cab = glow(0xffd090, 220, .5); cab.position.set(0, 170, cz); g.add(cab);
-  solidBox(p.x + p.w / 2 - cw / (2 * S), p.y + p.h / 2 + cz / S - cd / (2 * S), cw / S, cd / S);
+  solidBox(p.x + p.w / 2 - cw / (2 * S), p.y + p.h / 2 + cz / S - cd / (2 * S), cw / S, cd / S, 162);
 
   /* мачта с ходовым огнём */
   g.add(cyl(4, 260, steelM, -cw / 2 - 8, 130 + 16, cz, 8));
@@ -2407,8 +2487,12 @@ function propCrane(p) {
   const w = p.w * S, d = p.h * S;
   const TH = 740;
   const legOff = Math.min(w, d) / 2 - 10;
+  /* коллизия — четыре опоры, а не весь квадрат: между ногами крана простреливается */
+  g.userData.ownSolid = true;
+  const cxU = p.x + p.w / 2, cyU = p.y + p.h / 2, offU = legOff / S, legU = 15 / S;
   for (const c of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     g.add(box(15, TH, 15, steelM, c[0] * legOff, TH / 2, c[1] * legOff));
+    solidBox(cxU + c[0] * offU - legU / 2, cyU + c[1] * offU - legU / 2, legU, legU, TH + 20);
   }
   for (let i = 1; i <= 3; i++) {
     const y = TH * i / 3.4;
@@ -2471,7 +2555,7 @@ function propCheckpoint(p) {
   g.add(box((B[2] - B[0]) * S + 30, 12, (B[3] - B[1]) * S + 30, roofM, mx(bmx), 274, mz(bmy)));
   g.add(box(48, 14, 32, MAT_EMIT(0xffe2a6, 1.6), mx(bmx), 262, mz(B[3]) + 24));
   const bl = glow(0xffd08a, 280, .55); bl.position.set(mx(bmx), 250, mz(B[3]) + 28); g.add(bl);
-  solidBox(B[0], B[1], B[2] - B[0], B[3] - B[1]);
+  solidBox(B[0], B[1], B[2] - B[0], B[3] - B[1], 280);
 
   /* вывеска КПП с обеих сторон будки */
   const signS = signPlane('КПП', 150, 46, '#1d2b36', '#e8e2cc');
@@ -2486,7 +2570,7 @@ function propCheckpoint(p) {
   const boardX = B[2] + 34, boardY = B[3] + 6;
   for (const dx of [-58, 58]) {
     g.add(box(11, 250, 11, steelM, mx(boardX + dx / S), 125, mz(boardY)));
-    if (dx < 0) solidBox(boardX + dx / S - 5, boardY - 5, 11, 11);   /* восточная стойка не мешает проходу */
+    if (dx < 0) solidBox(boardX + dx / S - 5, boardY - 5, 11, 11, 250);   /* восточная стойка не мешает проходу */
   }
   const board = signPlane('КПП', 190, 62, '#14202a', '#f0e8cc');
   board.position.set(mx(boardX), 226, mz(boardY) + 2);
@@ -2498,7 +2582,7 @@ function propCheckpoint(p) {
     g.add(box(26, 236, 26, plinthM, mx(pt[0]), 118, mz(pt[1])));
     g.add(box(34, 14, 34, steelM, mx(pt[0]), 242, mz(pt[1])));
     g.add(box(11, 20, 11, MAT_EMIT(0xffcf6a, 1.5), mx(pt[0]), 260, mz(pt[1])));
-    solidBox(pt[0] - 13, pt[1] - 13, 26, 26);
+    solidBox(pt[0] - 13, pt[1] - 13, 26, 26, 250);
   });
 
   /* штанга поднята: ось у северного столба, тянется на юг */
@@ -2524,11 +2608,11 @@ function propCheckpoint(p) {
   const wingLen = Math.max(20, roadY0 - p.y - 12);
   [[p.x + 2, p.y + 10, wingLen], [p.x + p.w - 8, p.y + 10, 40]].forEach(f => {
     g.add(box(6, 168, f[2] * S, steelM, mx(f[0] + 3), 84, mz(f[1]) + f[2] * S / 2));
-    solidBox(f[0], f[1], 6, f[2]);
+    solidBox(f[0], f[1], 6, f[2], 168);
   });
   /* поперечный забор сзади будки */
   g.add(box((p.w - 24) * S, 168, 6, steelM, mx(cx), 84, mz(p.y + 6)));
-  solidBox(p.x + 12, p.y + 3, p.w - 24, 6);
+  solidBox(p.x + 12, p.y + 3, p.w - 24, 6, 168);
   return g;
 }
 
@@ -2609,19 +2693,19 @@ function propDepot(p) {
           pz + (j ? 1 : -1) * D * 0.25));
       }
     }
-    solidBox(x0, y0, rw, rd);
+    solidBox(x0, y0, rw, rd, 210);
   }
   rack(X0 + T + 4, Y0 + T + 6, 18, 56, 210);
   rack(X0 + W - T - 22, Y0 + T + 6, 18, 56, 210);
   rack(X0 + T + 4, Y0 + T + 62, 18, 54, 210);
   g.add(box(34 * S, 90, 34 * S, woodM, (X0 + T + 22 - cx) * S, 45, (Y0 + D - T - 24 - cy) * S));
-  solidBox(X0 + T + 5, Y0 + D - T - 41, 34, 34);
+  solidBox(X0 + T + 5, Y0 + D - T - 41, 34, 34, 90);
   const brl = [mat('metal', 0xd06a30, .75, .3), mat('metal', 0x8a3e1e, .7, .4)];
   const bx = (X0 + W - T - 32 - cx) * S, bz = (Y0 + D - T - 30 - cy) * S;
   g.add(cyl(16, 106, brl[0], bx, 53, bz, 12));
   g.add(cyl(17, 8, brl[1], bx, 82, bz, 12));
   g.add(cyl(17, 8, brl[1], bx, 24, bz, 12));
-  solidBox(X0 + W - T - 48, Y0 + D - T - 46, 32, 32);
+  solidBox(X0 + W - T - 48, Y0 + D - T - 46, 32, 32, 110);
 
   /* подвесные лампы */
   [[0.32, 0.42], [0.68, 0.62]].forEach(u => {
@@ -3294,6 +3378,7 @@ function rayRect(ox, oy, dx, dy, R, maxT) {
   }
   return tmin > 0 ? tmin : (tmax > 0 ? tmin : Infinity);
 }
+/* 2D-луч по земле: расстояние до любого препятствия (наведение гранат/миномёта) */
 function wallDist(ox, oy, dx, dy, maxD) {
   let best = maxD;
   const sol = LEVEL.solids;
@@ -3303,10 +3388,36 @@ function wallDist(ox, oy, dx, dy, maxD) {
   }
   return best;
 }
+
+/* ---------- выстрел с учётом высоты укрытий ----------
+   Высота пули на расстоянии t (единицы карты): y(t) = h0 + slope * t * S.
+   У каждого пропа может быть top (см) — верх укрытия. Если пуля в точке
+   входа в препятствие выше top, она проходит над ним (мешки, баррикады,
+   ящики, кузов грузовика), а не упирается в невидимую стену до неба.
+   Без top препятствие блокирует на всю высоту (здания, стены периметра). */
+const LOS_H = 150;                 /* высота глаз бойца, см */
+const BOT_SHOT_H = 132;            /* высота ствола бота, см */
+function shotRay(ox, oy, dx, dy, h0, slope, maxT) {
+  let bestT = maxT, bestS = null;
+  const sol = LEVEL.solids;
+  for (let i = 0; i < sol.length; i++) {
+    const R = sol[i];
+    const t = rayRect(ox, oy, dx, dy, R, bestT);
+    if (t >= bestT) continue;
+    const top = R.top === undefined ? 1e9 : R.top;
+    if (h0 + slope * t * S > top) continue;      /* пуля прошла над укрытием */
+    bestT = t; bestS = R;
+  }
+  if (slope < 0) {                                /* наклон вниз — пуля уходит в землю */
+    const tg = -h0 / (slope * S);
+    if (tg > 0 && tg < bestT) { bestT = tg; bestS = null; }
+  }
+  return { t: bestT, solid: bestS, y: Math.max(2, h0 + slope * bestT * S) };
+}
 function losClear(ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy);
   if (d < 1) return true;
-  return wallDist(ax, ay, dx / d, dy / d, d) >= d - 2;
+  return shotRay(ax, ay, dx / d, dy / d, LOS_H, 0, d).t >= d - 2;
 }
 function freeSpot(x, y, r) {
   if (!solidAt(x, y, r)) return { x: x, y: y };
@@ -3582,28 +3693,31 @@ function fireWeapon() {
     const pitch = PLAYER.pitch + rand(-spread, spread);
     const dx = Math.cos(yaw), dy = Math.sin(yaw);
     const maxD = 1400;
-    const wd = wallDist(PLAYER.x, PLAYER.y, dx, dy, maxD);
-    let best = null, bestT = wd;
+    const slope = Math.tan(pitch);
+    /* трасса с учётом высоты: низкие укрытия (мешки, баррикады) пуля перелетает */
+    const shot = shotRay(PLAYER.x, PLAYER.y, dx, dy, EYE, slope, maxD);
+    let best = null, bestT = shot.t;
     for (const e of ENEMIES) {
       if (e.dead || e.team === MATCH.team) continue;   /* союзников не задеваем */
-      const ex = e.x - PLAYER.x, ey = e.y - PLAYER.y;
-      const t = ex * dx + ey * dy;
+      const ex = e.x - PLAYER.x, ey2 = e.y - PLAYER.y;
+      const t = ex * dx + ey2 * dy;
       if (t <= 0 || t > bestT) continue;
-      const perp = Math.abs(ex * dy - ey * dx);
-      if (perp < e.r + 5) { best = e; bestT = t; }
+      const perp = Math.abs(ex * dy - ey2 * dx);
+      if (perp >= e.r + 5) continue;
+      const hy = EYE + slope * t * S;                  /* высота пули у бойца, см */
+      if (hy < 0 || hy > (e.cls === 'mg' ? 220 : 197)) continue;   /* выше головы — мимо */
+      best = e; bestT = t;
     }
     const hitX = PLAYER.x + dx * bestT, hitY = PLAYER.y + dy * bestT;
-    const distCm = bestT * S;
-    const vDrop = Math.tan(pitch) * distCm;
-    const ey = EYE + vDrop;
+    const ey = Math.max(6, EYE + slope * bestT * S);
     if (best) {
       hurtBot(best, w.dmg, PLAYER, dx, dy);
       spawnBlood(wx(hitX), ey, wz(hitY), Math.atan2(dy, dx));
     } else {
-      spawnSpark(wx(hitX), Math.max(10, ey), wz(hitY), 0xffd0a0, 4, 130);
+      spawnSpark(wx(hitX), ey, wz(hitY), 0xffd0a0, 4, 130);
     }
     addTracer(muzzleWorld.x, muzzleWorld.y, muzzleWorld.z,
-      wx(hitX), Math.max(10, ey), wz(hitY), w.tracer);
+      wx(hitX), ey, wz(hitY), w.tracer);
   }
   sfx.shot((WEAPONS[PLAYER.weapon] || {}).view || PLAYER.weapon);
   if (st.mag === 0 && st.reserve > 0) startReload();
@@ -4185,10 +4299,12 @@ function botShoot(e, tgt) {
   const spread = 0.045 + d / 5000;
   const yaw = Math.atan2(dy, dx) + rand(-spread, spread);
   const ax = Math.cos(yaw), ay = Math.sin(yaw);
-  const wd = wallDist(e.x, e.y, ax, ay, d + 80);
+  /* трасса бота на высоте ствола: над мешками/баррикадами пули летят, в стены — нет */
+  const shot = shotRay(e.x, e.y, ax, ay, BOT_SHOT_H, 0, d + 80);
+  const wd = shot.t;
   const hitD = Math.min(wd, d + 20);
   const hx = e.x + ax * hitD, hy = e.y + ay * hitD;
-  addTracer(wx(e.x), 112, wz(e.y), wx(hx), 104, wz(hy), w.tracer);
+  addTracer(wx(e.x), BOT_SHOT_H, wz(e.y), wx(hx), BOT_SHOT_H - (shot.solid ? 6 : 0), wz(hy), w.tracer);
   const dmg = w.dmg * GAME_CFG.botDmgScale;
   if (tgt.player) {
     const ex = PLAYER.x - e.x, ey = PLAYER.y - e.y;
@@ -5176,7 +5292,7 @@ window.__DBG = {
   buildFlags: buildFlags, canCapture: canCapture, renderTeamSelect: renderTeamSelect, updateFlags: updateFlags,
   NAV: NAV, flagNavPoint: flagNavPoint,
   teamSpawnPoint: teamSpawnPoint, spawnYaw: spawnYaw, solidAt: solidAt,
-  losClear: losClear, wallDist: wallDist, botPickTarget: botPickTarget,
+  losClear: losClear, wallDist: wallDist, shotRay: shotRay, botPickTarget: botPickTarget,
   STATS: STATS, camera: camera, scene: scene, renderer: renderer,
   MORTARS: MORTARS, SHELLS: SHELLS, GRENADES: GRENADES,
   startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon,
