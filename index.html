@@ -4050,7 +4050,7 @@ function updatePlayer(dt) {
   if (keys.KeyA || keys.ArrowLeft) mx -= 1;
   PLAYER.sprint = !!(keys.ShiftLeft || keys.ShiftRight);
 
-  const sp = PLAYER.sprint ? 300 : 190;
+  const sp = PLAYER.sprint ? 420 : 250;
   if (mx || my) {
     const len = Math.hypot(mx, my);
     const fwd = { x: Math.cos(PLAYER.yaw), y: Math.sin(PLAYER.yaw) };
@@ -4058,10 +4058,10 @@ function updatePlayer(dt) {
     const vx = (fwd.x * my + right.x * mx) / len * sp;
     const vy = (fwd.y * my + right.y * mx) / len * sp;
     movePlayer(vx * dt / S, vy * dt / S);
-    PLAYER.bobT += dt * (PLAYER.sprint ? 13 : 9);
-    PLAYER.bob = lerp(PLAYER.bob, PLAYER.sprint ? 3.4 : 2.2, dt * 6);
+    PLAYER.bobT += dt * (PLAYER.sprint ? 18 : 12);
+    PLAYER.bob = lerp(PLAYER.bob, PLAYER.sprint ? 4.2 : 2.6, dt * 6);
     PLAYER.steps += dt;
-    if (PLAYER.steps > (PLAYER.sprint ? .32 : .46)) { PLAYER.steps = 0; sfx.step(); }
+    if (PLAYER.steps > (PLAYER.sprint ? .23 : .34)) { PLAYER.steps = 0; sfx.step(); }
   } else {
     PLAYER.bob = lerp(PLAYER.bob, 0, dt * 6);
     PLAYER.bobT += dt * 1.4;
