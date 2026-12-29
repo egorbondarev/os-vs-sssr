@@ -360,6 +360,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
         <li><kbd>1 — 6</kbd><span>оружие</span></li>
         <li><kbd>R</kbd><span>перезарядка</span></li>
         <li><kbd>G</kbd><span>способность класса</span></li>
+        <li><kbd>E</kbd><span>сесть за миномёт (инженер)</span></li>
         <li><kbd>SHIFT</kbd><span>бег</span></li>
         <li><kbd>C</kbd><span>присед</span></li>
         <li><kbd>M / ь</kbd><span>лечь</span></li>
@@ -642,8 +643,8 @@ const CLASSES = {
   },
   engineer: {
     name: 'ИНЖЕНЕР', short: 'ИНЖЕНЕР', hp: 100,
-    ability: 'Миномёт', abilityCd: 14, abilityIcon: 'МН',
-    desc: 'Дробовик/ПП своей стороны. Ставит автоматический миномёт, бьющий по врагам.'
+    ability: 'Миномёт', abilityCd: 8, abilityIcon: 'МН',
+    desc: 'Дробовик/ПП своей стороны. Разворачивает 82-мм миномёт на 30 ракет — сядь за него (E) и бей по врагу. Ракеты докупаются коробами.'
   },
   radioman: {
     name: 'РАДИСТ', short: 'РАДИСТ', hp: 100,
@@ -657,6 +658,19 @@ const CLASSES = {
   }
 };
 const CLASS_ORDER = ['assault', 'medic', 'mg', 'engineer', 'radioman', 'sniper'];
+
+/* ---- миномёт инженера ---- */
+const MORTAR = {
+  baseAmmo: 30,      /* ракет в миномёте по умолчанию */
+  boxAmmo: 10,       /* ракет в коробе */
+  boxPrice: 90,      /* цена короба, ₽ */
+  maxAmmo: 120,      /* максимум ракет в боекомплекте */
+  cd: 0.9,           /* пауза между выстрелами, с */
+  radius: 85,        /* радиус взрыва снаряда */
+  dmg: 72,           /* урон снаряда */
+  deployDist: 60,    /* на сколько единиц впереди ставится миномёт */
+  mountRange: 90     /* с какого расстояния можно сесть за миномёт */
+};
 
 /* ---- команды ---- */
 const TEAM_INFO = {
@@ -3360,6 +3374,7 @@ const PLAYER = {
   respawnT: 0, abilityCd: 0, lastHitBy: null, sprint: false,
   strafeLean: 0, steps: 0, aim: 0,
   stance: 'stand', eyeH: EYE, jumpH: 0, vy: 0, onGround: true, bipod: false,
+  mortar: null, mounted: null, mortarAmmo: 0,
   weapons: {}
 };
 WEAPON_IDS.forEach(id => { PLAYER.weapons[id] = { owned: false, mag: 0, reserve: 0 }; });
@@ -3869,6 +3884,7 @@ function weaponSlotsList() {
 }
 
 function fireWeapon() {
+  if (PLAYER.mounted) return;
   if (MATCH.phase !== 'live' || PLAYER.respawnT > 0) return;
   const w = wcfg(), st = wcur();
   if (PLAYER.reloading > 0 || PLAYER.fireCd > 0) return;
@@ -4063,7 +4079,7 @@ function aimPoint(distCm) {
 function scheduleShell(x, y, radius, dmg, team, delay) {
   SHELLS.push({ x: x, y: y, radius: radius, dmg: dmg, team: team, t: 0, delay: delay, warned: false });
 }
-function spawnMortar(x, y, team) {
+function spawnMortar(x, y, team, ammo) {
   const g = new THREE.Group();
   g.position.set(wx(x), 0, wz(y));
   const steel = mat('metal', 0x3a4046, .6, .55);
@@ -4075,7 +4091,116 @@ function spawnMortar(x, y, team) {
   g.add(box(8, 30, 8, steel, -18, 18, 0));
   g.add(box(8, 30, 8, steel, 18, 18, 0));
   WORLD.add(g);
-  MORTARS.push({ x: x, y: y, team: team, mesh: g, life: 30, t: 0, fireT: 1.2 });
+  const manned = typeof ammo === 'number';
+  const m = {
+    x: x, y: y, team: team, mesh: g,
+    life: manned ? 1e9 : 30, t: 0, fireT: 1.2,
+    player: manned, ammo: manned ? ammo : 0, fireCd: 0
+  };
+  MORTARS.push(m);
+  return m;
+}
+
+/* ---------- миномёт инженера: развернуть / сесть / стрелять ---------- */
+function removePlayerMortar() {
+  if (!PLAYER.mortar) return;
+  const idx = MORTARS.indexOf(PLAYER.mortar);
+  if (idx >= 0) MORTARS.splice(idx, 1);
+  if (PLAYER.mortar.mesh) WORLD.remove(PLAYER.mortar.mesh);
+  if (PLAYER.mounted === PLAYER.mortar) dismountMortar();
+  PLAYER.mortar = null;
+}
+
+function deployPlayerMortar(team) {
+  if (PLAYER.mounted) dismountMortar();
+  removePlayerMortar();
+  const dx = Math.cos(PLAYER.yaw), dy = Math.sin(PLAYER.yaw);
+  const tx = clamp(PLAYER.x + dx * MORTAR.deployDist, 44, MAPW - 44);
+  const ty = clamp(PLAYER.y + dy * MORTAR.deployDist, 44, MAPH - 44);
+  const at = freeSpot(tx, ty, 16);
+  const m = spawnMortar(at.x, at.y, team, PLAYER.mortarAmmo);
+  PLAYER.mortar = m;
+  toast('Миномёт развёрнут · ракет ' + PLAYER.mortarAmmo + ' · E — занять позицию');
+  sfx.build();
+}
+
+function tryMountMortar() {
+  if (MATCH.phase !== 'live' || PLAYER.respawnT > 0) return;
+  if (PLAYER.mounted) { dismountMortar(); return; }
+  const m = PLAYER.mortar;
+  if (!m || MORTARS.indexOf(m) < 0) { toast('Сначала разверни миномёт (G)', 1500); return; }
+  if (Math.hypot(m.x - PLAYER.x, m.y - PLAYER.y) > MORTAR.mountRange) {
+    toast('Подойди к миномёту ближе', 1300); return;
+  }
+  mountMortar(m);
+}
+
+function mountMortar(m) {
+  if (PLAYER.mounted) return;
+  PLAYER.mounted = m;
+  PLAYER.x = m.x; PLAYER.y = m.y;
+  PLAYER.eyeH = 118; PLAYER.bob = 0; PLAYER.bobT = 0;
+  PLAYER.pitch = -0.22; PLAYER.fireCd = 0; PLAYER.aim = 0;
+  if (viewGunMesh) viewGunMesh.visible = false;
+  toast('За миномётом · ЛКМ/Пробел — огонь · E — встать', 1700);
+  updateHud();
+}
+
+function dismountMortar() {
+  if (!PLAYER.mounted) return;
+  PLAYER.mounted = null;
+  PLAYER.stance = 'stand'; PLAYER.eyeH = EYE;
+  PLAYER.fireCd = 0;
+  if (viewGunMesh) viewGunMesh.visible = true;
+  updateHud();
+  toast('Отошёл от миномёта', 1100);
+}
+
+function mortarAimPoint() {
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  let mx, my;
+  if (dir.y < -0.02) {
+    const t = camera.position.y / (-dir.y);
+    mx = (camera.position.x + dir.x * t) / S + CX;
+    my = (camera.position.z + dir.z * t) / S + CY;
+  } else {
+    mx = PLAYER.x + Math.cos(PLAYER.yaw) * 500;
+    my = PLAYER.y + Math.sin(PLAYER.yaw) * 500;
+  }
+  mx = clamp(mx, 40, MAPW - 40); my = clamp(my, 40, MAPH - 40);
+  return freeSpot(mx, my, 12);
+}
+
+function fireMortar() {
+  const m = PLAYER.mounted;
+  if (!m || MATCH.phase !== 'live' || PLAYER.respawnT > 0) return;
+  if (PLAYER.fireCd > 0) return;
+  if (m.ammo <= 0) {
+    toast('Ракеты кончились — докупи короб (в вертолёте)', 1500);
+    sfx.empty();
+    return;
+  }
+  m.ammo--; PLAYER.mortarAmmo = Math.max(0, PLAYER.mortarAmmo - 1);
+  PLAYER.fireCd = MORTAR.cd;
+  const at = mortarAimPoint();
+  const start = new THREE.Vector3(wx(m.x), 74, wz(m.y));
+  const dist = Math.hypot(at.x - m.x, at.y - m.y);
+  const dur = clamp(0.45 + dist / 700, 0.5, 2.4);
+  const arc = clamp(dist * S * 0.45, 160, 1200);
+  const g = new THREE.Group();
+  g.add(sphere(5, mat('metal', 0x2a2e32, .5, .5), 0, 0, 0));
+  g.add(glow(0xffb060, 36, .95));
+  g.position.copy(start);
+  WORLD.add(g);
+  GRENADES.push({
+    o: g, x0: start.x, y0: start.y, z0: start.z,
+    x1: wx(at.x), y1: 18, z1: wz(at.y), t: 0, dur: dur, arc: arc,
+    x: at.x, y: at.y, team: m.team, radius: MORTAR.radius, dmg: MORTAR.dmg
+  });
+  spawnSpark(wx(m.x), 80, wz(m.y), 0xffd0a0, 10, 180);
+  shaking = Math.max(shaking, 3.4);
+  sfx.boom(.38);
+  updateHud();
 }
 
 function useAbility() {
@@ -4120,10 +4245,7 @@ function useAbility() {
     sfx.pick();
     updateHud();
   } else if (MATCH.cls === 'engineer') {
-    const at = aimPoint(260);
-    spawnMortar(at.x, at.y, team);
-    toast('Миномёт развёрнут. Бьёт по врагам 30 с.');
-    sfx.build();
+    deployPlayerMortar(team);
   } else if (MATCH.cls === 'radioman') {
     const at = aimPoint(520);
     for (let i = 0; i < 5; i++) {
@@ -4139,12 +4261,12 @@ function useAbility() {
 function updateAbilities(dt) {
   PLAYER.abilityCd = Math.max(0, PLAYER.abilityCd - dt);
 
-  /* гранаты */
+  /* гранаты и миномётные снаряды */
   for (let i = GRENADES.length - 1; i >= 0; i--) {
     const gr = GRENADES[i];
     gr.t += dt;
     const k = Math.min(1, gr.t / gr.dur);
-    const arc = Math.sin(k * Math.PI) * 90;
+    const arc = Math.sin(k * Math.PI) * (gr.arc || 90);
     if (gr.o) {
       gr.o.position.set(
         lerp(gr.x0, gr.x1, k), lerp(gr.y0, gr.y1, k) + arc, lerp(gr.z0, gr.z1, k));
@@ -4153,7 +4275,7 @@ function updateAbilities(dt) {
     if (k >= 1) {
       if (gr.o) WORLD.remove(gr.o);
       GRENADES.splice(i, 1);
-      explosionAt(gr.x, gr.y, 105, 95, gr.team);
+      explosionAt(gr.x, gr.y, gr.radius || 105, gr.dmg || 95, gr.team);
     }
   }
 
@@ -4170,6 +4292,14 @@ function updateAbilities(dt) {
   /* миномёты */
   for (let i = MORTARS.length - 1; i >= 0; i--) {
     const m = MORTARS[i];
+    if (m.player) {
+      /* миномёт игрока: без автонаводки и без «старения», наводится по взгляду */
+      if (PLAYER.mounted === m) {
+        const yawTo = -PLAYER.yaw + Math.PI / 2;
+        m.mesh.rotation.y += angDiff(m.mesh.rotation.y, yawTo) * Math.min(1, dt * 10);
+      }
+      continue;
+    }
     m.t += dt;
     m.fireT -= dt;
     if (m.t >= m.life) {
@@ -4209,7 +4339,8 @@ function bindInput() {
     }
     if (e.code === 'KeyR') startReload();
     if (e.code === 'KeyG') useAbility();
-    if (e.code === 'Space') { e.preventDefault(); doJump(); }              /* прыжок */
+    if (e.code === 'KeyE') tryMountMortar();                               /* сесть за миномёт / встать */
+    if (e.code === 'Space') { e.preventDefault(); if (PLAYER.mounted) fireMortar(); else doJump(); }  /* прыжок / огонь из миномёта */
     if (e.code === 'KeyC') toggleCrouch();                                 /* присед */
     if (e.code === 'KeyM') toggleProne();                                  /* ь — лёжа */
     if (e.code === 'KeyZ') toggleBipod();                                  /* я — сошки (только пулемёт) */
@@ -4220,7 +4351,7 @@ function bindInput() {
   els.cv.addEventListener('mousedown', e => {
     if (MATCH.phase !== 'live') return;
     if (!MOUSE.locked) { requestLock(); return; }
-    if (e.button === 0) { MOUSE.down = true; fireWeapon(); }
+    if (e.button === 0) { MOUSE.down = true; if (PLAYER.mounted) fireMortar(); else fireWeapon(); }
     else if (e.button === 2) { MOUSE.right = true; }
   });
   window.addEventListener('mouseup', e => {
@@ -4259,6 +4390,23 @@ function updatePlayer(dt) {
     return;
   }
   if (MATCH.phase !== 'live') { syncCamera(); return; }
+
+  /* за миномётом: позиция зафиксирована у орудия, огонь по ЛКМ/Пробелу, ходьбы нет */
+  if (PLAYER.mounted) {
+    PLAYER.fireCd = Math.max(0, PLAYER.fireCd - dt);
+    PLAYER.recoil = Math.max(0, PLAYER.recoil - dt * 6);
+    PLAYER.kick = lerp(PLAYER.kick, 0, Math.min(1, dt * 9));
+    PLAYER.invuln = Math.max(0, PLAYER.invuln - dt);
+    shaking = Math.max(0, shaking - dt * 9);
+    PLAYER.eyeH = lerp(PLAYER.eyeH, 118, Math.min(1, dt * 10));
+    PLAYER.bob = lerp(PLAYER.bob, 0, dt * 6);
+    if (viewGunMesh) viewGunMesh.visible = false;
+    if (MOUSE.down && PLAYER.fireCd <= 0) fireMortar();
+    MUZZLE.intensity = Math.max(0, MUZZLE.intensity - dt * 34);
+    muzzleSprite.material.opacity = Math.max(0, muzzleSprite.material.opacity - dt * 9);
+    syncCamera();
+    return;
+  }
 
   PLAYER.invuln = Math.max(0, PLAYER.invuln - dt);
   PLAYER.fireCd = Math.max(0, PLAYER.fireCd - dt);
@@ -4805,6 +4953,7 @@ function addScore(team, pts) {
 
 function playerDown() {
   if (MATCH.phase !== 'live') return;
+  if (PLAYER.mounted) dismountMortar();
   MATCH.deaths++;
   STATS.deaths++;
   PLAYER.respawnT = GAME_CFG.playerRespawn;
@@ -4834,6 +4983,8 @@ function respawnPlayer() {
   PLAYER.pitch = 0;
   PLAYER.stance = 'stand'; PLAYER.eyeH = EYE; PLAYER.jumpH = 0; PLAYER.vy = 0;
   PLAYER.onGround = true; PLAYER.bipod = false;
+  PLAYER.mounted = null;
+  if (viewGunMesh) viewGunMesh.visible = true;
   PLAYER.respawnT = 0;
   PLAYER.lastHitBy = null;
   PLAYER.yaw = spawnYaw(MATCH.team, at);
@@ -4878,6 +5029,7 @@ function resetLoadout() {
   PLAYER.weapons[startWep].reserve = wsrc.magSize * 3;
   PLAYER.weapon = startWep;
   PLAYER.reloading = 0; PLAYER.fireCd = 0; PLAYER.abilityCd = 0;
+  PLAYER.mortar = null; PLAYER.mounted = null; PLAYER.mortarAmmo = MORTAR.baseAmmo;
   buildViewGun(PLAYER.weapon);
 }
 function refillOwnedWeapons() {
@@ -4940,6 +5092,7 @@ function startRound() {
   PLAYER.lastHitBy = null;
   PLAYER.stance = 'stand'; PLAYER.eyeH = EYE; PLAYER.jumpH = 0; PLAYER.vy = 0;
   PLAYER.onGround = true; PLAYER.bipod = false;
+  PLAYER.mortar = null; PLAYER.mounted = null; PLAYER.mortarAmmo = MORTAR.baseAmmo;
   /* ставим игрока на его спавн (фон), но фаза — закупка в вертолёте */
   const at = teamSpawnPoint(MATCH.team);
   PLAYER.x = at.x; PLAYER.y = at.y;
@@ -5221,11 +5374,18 @@ function updateHud() {
     HU.teamTag.style.color = ti.css;
   }
   const w = WEAPONS[PLAYER.weapon], st = PLAYER.weapons[PLAYER.weapon];
-  HU.weaponName.textContent = w ? w.name : '';
-  HU.ammoNum.textContent = st && st.owned ? (st.mag + ' / ' + st.reserve) : '— / —';
+  if (PLAYER.mounted) {
+    HU.weaponName.textContent = 'МИНОМЁТ · 82-мм';
+    HU.ammoNum.textContent = PLAYER.mounted.ammo + ' ракет';
+  } else {
+    HU.weaponName.textContent = w ? w.name : '';
+    HU.ammoNum.textContent = st && st.owned ? (st.mag + ' / ' + st.reserve) : '— / —';
+  }
   const cls = CLASSES[MATCH.cls];
   if (HU.clsName) HU.clsName.textContent = cls ? cls.name : '';
-  if (HU.clsAbility) HU.clsAbility.textContent = cls ? cls.ability : '';
+  if (HU.clsAbility) HU.clsAbility.textContent = cls
+    ? (MATCH.cls === 'engineer' ? cls.ability + ' · ракет: ' + PLAYER.mortarAmmo : cls.ability)
+    : '';
   if (HU.abCd) HU.abCd.textContent = !cls || cls.abilityCd <= 0 ? '—' : (PLAYER.abilityCd > 0 ? Math.ceil(PLAYER.abilityCd) + ' с' : 'ГОТОВ');
   if (HU.weaponSlots) {
     Array.prototype.forEach.call(HU.weaponSlots.children, el => {
@@ -5351,7 +5511,7 @@ function renderBuy() {
       (owned ? 'Докупить' : 'Купить') + '</button></div>' +
       (id === (DEFAULT_PRIMARY[team] && DEFAULT_PRIMARY[team][cls]) ? '<span class="bc-tag">СТАРТОВОЕ</span>' : '') +
       '</div>';
-  }).join('');
+  }).join('') + mortarBuyCard(cls);
   if (HU.buyMoney) HU.buyMoney.textContent = Math.round(MATCH.money) + ' ₽';
   if (HU.buyBudget) HU.buyBudget.textContent = Math.round(MATCH.teamBudget[MATCH.team]) + ' ₽';
   if (HU.buyTimer) HU.buyTimer.textContent = fmtTime(MATCH.buyT);
@@ -5380,6 +5540,35 @@ function buyWeapon(id) {
   renderBuy();
   updateHud();
   toast('Куплено: ' + w.name, 1400);
+}
+
+/* ---- миномётный боекомплект ---- */
+function mortarBuyCard(cls) {
+  if (cls !== 'engineer') return '';
+  const price = MORTAR.boxPrice;
+  const full = PLAYER.mortarAmmo >= MORTAR.maxAmmo;
+  const can = MATCH.money >= price && !full;
+  return '<div class="buy-card mortar-card">' +
+    '<div class="bc-top"><span class="bc-name">Короб ракет</span><span class="bc-role">Миномёт · +' + MORTAR.boxAmmo + '</span></div>' +
+    '<div class="bc-stats">Ракет в боекомплекте: <b>' + PLAYER.mortarAmmo + '</b> / ' + MORTAR.maxAmmo + '</div>' +
+    '<div class="bc-foot"><span class="bc-price">' + price + ' ₽</span>' +
+    '<button class="btn bc-buy" data-mortar="1"' + (can ? '' : ' disabled') + '>' +
+    (full ? 'Полный' : 'Купить') + '</button></div>' +
+    '<span class="bc-tag">БОЕКОМПЛЕКТ</span></div>';
+}
+
+function buyMortarAmmo() {
+  if (MATCH.phase !== 'buy' || MATCH.cls !== 'engineer') return;
+  if (PLAYER.mortarAmmo >= MORTAR.maxAmmo) { toast('Боекомплект полон', 1200); return; }
+  if (MATCH.money < MORTAR.boxPrice) { toast('Не хватает денег: нужно ' + MORTAR.boxPrice + ' ₽', 1600); return; }
+  MATCH.money -= MORTAR.boxPrice;
+  PLAYER.mortarAmmo = Math.min(MORTAR.maxAmmo, PLAYER.mortarAmmo + MORTAR.boxAmmo);
+  if (PLAYER.mortar) PLAYER.mortar.ammo = PLAYER.mortarAmmo;
+  grantIfBroke();
+  sfx.build();
+  renderBuy();
+  updateHud();
+  toast('Короб ракет: +' + MORTAR.boxAmmo + ' · теперь ' + PLAYER.mortarAmmo, 1400);
 }
 
 /* ---------------- экран конца раунда ---------------- */
@@ -5483,6 +5672,7 @@ function bindUi() {
   on('startMatchBtn', () => startMatch(MATCH.team, MATCH.cls));
   on('buyReadyBtn', () => deploy());
   if (HU.buyList) HU.buyList.addEventListener('click', e => {
+    const mb = e.target.closest('[data-mortar]'); if (mb) { buyMortarAmmo(); return; }
     const b = e.target.closest('[data-w]'); if (b) buyWeapon(b.dataset.w);
   });
   on('reNextBtn', () => nextRoundOrEnd());
@@ -5570,7 +5760,7 @@ function boot() {
 /* ---------------- отладочный хэндл (для проверок) ---------------- */
 window.__DBG = {
   MATCH: MATCH, PLAYER: PLAYER, MOUSE: MOUSE, BOTS: BOTS, ENEMIES: ENEMIES, PICKUPS: PICKUPS,
-  LEVEL: LEVEL, WEAPONS: WEAPONS, CLASSES: CLASSES, GAME_CFG: GAME_CFG, MAP_DEF: MAP_DEF,
+  LEVEL: LEVEL, WEAPONS: WEAPONS, CLASSES: CLASSES, GAME_CFG: GAME_CFG, MAP_DEF: MAP_DEF, MORTAR: MORTAR,
   MAPS: MAPS, MAP_ORDER: MAP_ORDER, selectMap: selectMap, applyMap: applyMap, buildMap: buildMap, placeLoot: placeLoot,
   FLAGS: FLAGS, FLAG_CFG: FLAG_CFG, FLAG_SPOTS: FLAG_SPOTS, captureFlag: captureFlag, resetFlags: resetFlags,
   buildFlags: buildFlags, canCapture: canCapture, renderTeamSelect: renderTeamSelect, updateFlags: updateFlags,
@@ -5580,7 +5770,8 @@ window.__DBG = {
   STATS: STATS, camera: camera, scene: scene, renderer: renderer,
   stanceSpreadK: stanceSpreadK, stanceRecoilK: stanceRecoilK, bipodReady: bipodReady,
   MORTARS: MORTARS, SHELLS: SHELLS, GRENADES: GRENADES,
-  startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon,
+  startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon, buyMortarAmmo: buyMortarAmmo,
+  fireMortar: fireMortar, tryMountMortar: tryMountMortar, dismountMortar: dismountMortar, mountMortar: mountMortar, deployPlayerMortar: deployPlayerMortar,
   useAbility: useAbility, addScore: addScore, endRound: endRound, nextRoundOrEnd: nextRoundOrEnd,
   endMatch: endMatch, returnToMenu: returnToMenu,
   fire: function () { fireWeapon(); },
