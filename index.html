@@ -227,6 +227,8 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
 }
 
 #lockNote { position: absolute; left: 50%; top: 132px; transform: translateX(-50%); z-index: 20; padding: 7px 16px; border-radius: 9px; background: rgba(6, 9, 13, .85); border: 1px solid var(--line); font-size: 13px; pointer-events: none; }
+#pickupHint { position: absolute; left: 50%; bottom: 226px; transform: translateX(-50%); z-index: 6; padding: 8px 16px; border-radius: 9px; background: rgba(6, 9, 13, .84); border: 1px solid var(--gold); font-size: 13.5px; color: #f2f5fa; white-space: nowrap; pointer-events: none; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; }
+.wlimit { font-family: var(--cond); font-size: 10px; letter-spacing: .1em; color: var(--dim); margin-top: 1px; }
 
 .stats { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 14px 0 6px; }
 .stats li { display: flex; justify-content: space-between; gap: 16px; padding: 7px 10px; border-radius: 8px; background: rgba(255, 255, 255, .04); font-size: 13.5px; }
@@ -314,10 +316,11 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
         </div>
         <div class="cls-block">
           <span class="cls-name" id="clsName">ШТУРМОВИК</span>
-          <span class="cls-abil">Способность: <b id="clsAbility">Граната</b> · <kbd>G</kbd> <b id="abCd">ГОТОВ</b></span>
+          <span class="cls-abil">Способность: <b id="clsAbility">Граната</b> · <kbd>G / п</kbd> <b id="abCd">ГОТОВ</b></span>
         </div>
         <div class="wepline"><span class="wn" id="weaponName">ТТ-33</span><span class="sub" id="ammoNum">8 / 16</span></div>
         <div class="weapons" id="weaponSlots"></div>
+        <div class="wlimit" id="weaponLimit">ОРУЖИЕ 1 / 4 · Й — ВЫКИНУТЬ</div>
       </div>
     </div>
 
@@ -328,6 +331,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
     </div>
 
     <div id="toast"></div>
+    <div id="pickupHint" class="hidden"></div>
     <div id="hint"></div>
     <div id="crosshair"></div>
     <div id="stanceTag"></div>
@@ -357,9 +361,11 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
         <li><kbd>W A S D</kbd><span>движение</span></li>
         <li><kbd>ЛКМ</kbd><span>выстрел</span></li>
         <li><kbd>ПКМ</kbd><span>прицеливание</span></li>
-        <li><kbd>1 — 6</kbd><span>оружие</span></li>
+        <li><kbd>1 — 4</kbd><span>оружие (в рюкзаке максимум 4)</span></li>
         <li><kbd>R</kbd><span>перезарядка</span></li>
-        <li><kbd>G</kbd><span>способность класса</span></li>
+        <li><kbd>G / п</kbd><span>способность класса (граната и др.)</span></li>
+        <li><kbd>E / у</kbd><span>взять оружие (склад / с врага)</span></li>
+        <li><kbd>Q / й</kbd><span>выкинуть оружие</span></li>
         <li><kbd>E</kbd><span>сесть за миномёт (инженер)</span></li>
         <li><kbd>SHIFT</kbd><span>бег</span></li>
         <li><kbd>C</kbd><span>присед</span></li>
@@ -1081,11 +1087,9 @@ const MAPS = {
       { type: 'fg42', x: 505, y: 225 },
       { type: 'ammo', x: 535, y: 200, amount: 40 },
       { type: 'medkit', x: 590, y: 132 },
-      { type: 'ppsh41', x: 150, y: 470 },
       { type: 'ammo', x: 250, y: 500, amount: 30 },
       { type: 'medkit', x: 884, y: 296 },
       { type: 'ammo', x: 770, y: 500, amount: 30 },
-      { type: 'stg44', x: 300, y: 240 },
       { type: 'medkit', x: 660, y: 290 }
     ]
   }
@@ -1128,6 +1132,7 @@ const $ = id => document.getElementById(id);
 const els = {
   stage: $('stage'), cv: $('cv'), hud: $('hud'),
   toast: $('toast'), hint: $('hint'), cross: $('crosshair'), flash: $('flash'),
+  pickupHint: $('pickupHint'),
   scope: $('scope'),
   vign: $('vign'), hurt: $('hurt'), lockNote: $('lockNote'),
   menu: $('menu'), teamSel: $('teamSel'), buy: $('buy'), pause: $('pause'),
@@ -1837,11 +1842,17 @@ function pickupMesh(type) {
 }
 
 const PICKUPS = [];
-function addPickup(type, x, y, amount) {
+/* ammo (необязательно) — состояние выкинутого оружия: { mag, reserve };
+   у лута со склада и дропа врага его нет — тогда оружие берётся полным. */
+function addPickup(type, x, y, amount, ammo) {
   const mesh = pickupMesh(type);
   mesh.position.set(wx(x), 26, wz(y));
   WORLD.add(mesh);
-  PICKUPS.push({ type: type, x: x, y: y, amount: amount || 0, mesh: mesh, taken: false, t: rand(0, 6) });
+  PICKUPS.push({
+    type: type, x: x, y: y, amount: amount || 0, mesh: mesh, taken: false, t: rand(0, 6),
+    mag: ammo && ammo.mag !== undefined ? ammo.mag : undefined,
+    reserve: ammo && ammo.reserve !== undefined ? ammo.reserve : undefined
+  });
 }
 function clearPickups() {
   PICKUPS.forEach(p => { if (p.mesh) WORLD.remove(p.mesh); });
@@ -3876,6 +3887,13 @@ function anyWeapon() {
   for (const k of WEAPON_IDS) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned) return true;
   return false;
 }
+/* в рюкзаке не больше 4 оружий; способности класса (граната и т.п.) сюда не входят */
+const MAX_WEAPONS = 4;
+function ownedWeaponCount() {
+  let n = 0;
+  for (const k of WEAPON_IDS) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned) n++;
+  return n;
+}
 function weaponSlotsList() {
   const list = [];
   for (const k of (MATCH.arsenal || [])) if (PLAYER.weapons[k] && PLAYER.weapons[k].owned && list.indexOf(k) < 0) list.push(k);
@@ -4000,18 +4018,67 @@ function hurtPlayer(n, killer) {
   updateHud();
 }
 
-/* ---------------- пикапы ---------------- */
-function updatePickups(dt) {
+/* ---------------- пикапы ----------------
+   Патроны и аптечки подбираются сами, как раньше. Оружие — только клавишей У (KeyE):
+   у склада или выпавшее с убитого врага. В рюкзаке максимум MAX_WEAPONS (4) оружий. */
+const PICKUP_R = 30;          /* радиус автоподбора патронов/аптечек */
+const WEAPON_PICKUP_R = 42;   /* радиус, с которого видно подсказку и работает У */
+function removePickupMesh(p) {
+  if (p.mesh) { WORLD.remove(p.mesh); p.mesh = null; }
+}
+function nearestWeaponPickup() {
+  let best = null, bd = 1e9;
   for (const p of PICKUPS) {
-    if (p.taken) continue;
+    if (p.taken || !WEAPONS[p.type]) continue;
+    const d = Math.hypot(p.x - PLAYER.x, p.y - PLAYER.y);
+    if (d < WEAPON_PICKUP_R && d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function updatePickupHint(p) {
+  if (!els.pickupHint) return;
+  if (!p || p.taken || MATCH.phase !== 'live' || PLAYER.respawnT > 0 || PLAYER.mounted) {
+    els.pickupHint.classList.add('hidden');
+    return;
+  }
+  const w = WEAPONS[p.type];
+  const st = PLAYER.weapons[p.type];
+  let txt;
+  if (st && st.owned) {
+    txt = 'У — взять патроны: ' + w.name + ' (+' + (w.magSize * 2) + ')';
+  } else if (ownedWeaponCount() >= MAX_WEAPONS) {
+    txt = 'Максимум ' + MAX_WEAPONS + ' оружия · Й — выкинуть, чтобы взять ' + w.name;
+  } else {
+    txt = 'У — взять: ' + w.name;
+  }
+  els.pickupHint.textContent = txt;
+  els.pickupHint.classList.remove('hidden');
+}
+function takeNearbyWeapon() {
+  if (MATCH.phase !== 'live' || PLAYER.respawnT > 0 || PLAYER.mounted) return false;
+  const p = nearestWeaponPickup();
+  if (!p) return false;
+  if (takePickup(p)) { p.taken = true; removePickupMesh(p); }
+  updatePickupHint(nearestWeaponPickup());
+  return true;
+}
+function updatePickups(dt) {
+  let near = null, nearD = 1e9;
+  for (const p of PICKUPS) {
+    if (p.taken || !p.mesh) continue;
     p.t += dt;
     p.mesh.rotation.y += dt * 1.6;
     p.mesh.position.y = 26 + Math.sin(p.t * 2.2) * 5;
     if (PLAYER.respawnT > 0) continue;
-    if (Math.hypot(p.x - PLAYER.x, p.y - PLAYER.y) < 30) {
-      if (takePickup(p)) p.taken = true;
+    const d = Math.hypot(p.x - PLAYER.x, p.y - PLAYER.y);
+    if (WEAPONS[p.type]) {
+      /* оружие не подбирается само — только по У */
+      if (d < WEAPON_PICKUP_R && d < nearD) { nearD = d; near = p; }
+    } else if (d < PICKUP_R) {
+      if (takePickup(p)) { p.taken = true; removePickupMesh(p); }
     }
   }
+  updatePickupHint(near);
 }
 function takePickup(p) {
   const t = p.type;
@@ -4020,12 +4087,18 @@ function takePickup(p) {
     const w = WEAPONS[t];
     if (!st) return false;
     if (!st.owned) {
+      if (ownedWeaponCount() >= MAX_WEAPONS) {
+        toast('Максимум ' + MAX_WEAPONS + ' оружия — выкинь одно на Й', 1900);
+        sfx.empty();
+        return false;
+      }
       st.owned = true;
-      st.mag = w.magSize;
-      st.reserve = w.magSize * 3;
+      st.mag = p.mag !== undefined ? p.mag : w.magSize;
+      st.reserve = p.reserve !== undefined ? p.reserve : w.magSize * 3;
       PLAYER.weapon = t;
       PLAYER.reloading = 0;
       PLAYER.aim = 0;
+      if (PLAYER.bipod && !isMG()) PLAYER.bipod = false;
       buildViewGun(t);
       buildWeaponSlots();
     } else {
@@ -4058,6 +4131,37 @@ function takePickup(p) {
   sfx.pick();
   updateHud();
   return true;
+}
+
+/* й (KeyQ) — выкинуть текущее оружие; на карте остаётся пикап с тем же боезапасом */
+function dropCurrentWeapon() {
+  if (MATCH.phase !== 'live' || PLAYER.respawnT > 0 || PLAYER.mounted) return;
+  const k = PLAYER.weapon;
+  const st = PLAYER.weapons[k];
+  if (!st || !st.owned) return;
+  if (ownedWeaponCount() <= 1) {
+    toast('Нельзя выкинуть последнее оружие', 1500);
+    sfx.empty();
+    return;
+  }
+  const w = WEAPONS[k];
+  /* роняем чуть впереди; если там стена/проп — под ноги */
+  let px = PLAYER.x + Math.cos(PLAYER.yaw) * 16 + rand(-3, 3);
+  let py = PLAYER.y + Math.sin(PLAYER.yaw) * 16 + rand(-3, 3);
+  if (solidAt(px, py, 8)) { px = PLAYER.x; py = PLAYER.y; }
+  addPickup(k, px, py, 0, { mag: st.mag, reserve: st.reserve });
+  st.owned = false; st.mag = 0; st.reserve = 0;
+  PLAYER.reloading = 0; PLAYER.aim = 0;
+  const list = weaponSlotsList();
+  PLAYER.weapon = list[0] || '';
+  if (PLAYER.bipod && !isMG()) PLAYER.bipod = false;
+  PLAYER.fireCd = Math.max(PLAYER.fireCd, .25);
+  buildViewGun(PLAYER.weapon);
+  buildWeaponSlots();
+  sfx.swap();
+  toast('Выкинуто: ' + (w ? w.name : k) + ' · Й', 1400);
+  updatePickupHint(nearestWeaponPickup());
+  updateHud();
 }
 
 /* ---------------- способности классов ---------------- */
@@ -4339,7 +4443,11 @@ function bindInput() {
     }
     if (e.code === 'KeyR') startReload();
     if (e.code === 'KeyG') useAbility();
-    if (e.code === 'KeyE') tryMountMortar();                               /* сесть за миномёт / встать */
+    if (e.code === 'KeyQ') dropCurrentWeapon();                            /* й — выкинуть оружие */
+    if (e.code === 'KeyE') {                                               /* у — взять оружие / сесть за миномёт */
+      if (PLAYER.mounted) dismountMortar();
+      else if (!takeNearbyWeapon()) tryMountMortar();
+    }
     if (e.code === 'Space') { e.preventDefault(); if (PLAYER.mounted) fireMortar(); else doJump(); }  /* прыжок / огонь из миномёта */
     if (e.code === 'KeyC') toggleCrouch();                                 /* присед */
     if (e.code === 'KeyM') toggleProne();                                  /* ь — лёжа */
@@ -4386,6 +4494,7 @@ function updatePlayer(dt) {
   if (PLAYER.respawnT > 0) {
     PLAYER.respawnT -= dt;
     if (PLAYER.respawnT <= 0) respawnPlayer();
+    updatePickupHint(null);
     syncCamera();
     return;
   }
@@ -4404,6 +4513,7 @@ function updatePlayer(dt) {
     if (MOUSE.down && PLAYER.fireCd <= 0) fireMortar();
     MUZZLE.intensity = Math.max(0, MUZZLE.intensity - dt * 34);
     muzzleSprite.material.opacity = Math.max(0, muzzleSprite.material.opacity - dt * 9);
+    updatePickupHint(null);
     syncCamera();
     return;
   }
@@ -4969,6 +5079,7 @@ function playerDown() {
   }
   els.hurt.style.opacity = .9;
   setTimeout(() => { els.hurt.style.opacity = 0; }, 400);
+  updatePickupHint(null);
   sfx.hurt();
   toast(kname ? kname + ' снял тебя. Возрождение через ' + GAME_CFG.playerRespawn + ' с.' : 'Тебя сняли. Возрождение через ' + GAME_CFG.playerRespawn + ' с.', 2200);
   updateHud();
@@ -5176,6 +5287,7 @@ function returnToMenu() {
   despawnAllBots();
   CLEAR_COMBAT_FX();
   clearPickups();
+  updatePickupHint(null);
   els.hud.classList.add('hidden');
   showScreen('menu');
   camera.position.set(wx(500), 320, wz(120));
@@ -5269,7 +5381,7 @@ const HU = {
   hpBar: $('hpBar'), hpNum: $('hpNum'), scoreUSSR: $('scoreUSSR'), scoreAxis: $('scoreAxis'),
   barUSSR: $('barUSSR'), barAxis: $('barAxis'), roundNum: $('roundNum'), roundMax: $('roundMax'),
   phaseTag: $('phaseTag'), timer: $('timer'), moneyNum: $('moneyNum'), budgetNum: $('budgetNum'),
-  weaponName: $('weaponName'), ammoNum: $('ammoNum'), weaponSlots: $('weaponSlots'),
+  weaponName: $('weaponName'), ammoNum: $('ammoNum'), weaponSlots: $('weaponSlots'), weaponLimit: $('weaponLimit'),
   clsName: $('clsName'), clsAbility: $('clsAbility'), abCd: $('abCd'),
   killNum: $('killNum'), deathNum: $('deathNum'), teamTag: $('teamTag'),
   stanceTag: $('stanceTag'),
@@ -5394,6 +5506,9 @@ function updateHud() {
       el.classList.toggle('off', !PLAYER.weapons[k].owned);
     });
   }
+  if (HU.weaponLimit) {
+    HU.weaponLimit.textContent = 'ОРУЖИЕ ' + ownedWeaponCount() + ' / ' + MAX_WEAPONS + ' · Й — ВЫКИНУТЬ';
+  }
   if (HU.phaseTag) {
     HU.phaseTag.textContent = MATCH.phase === 'buy' ? 'ЗАКУПКА' :
       (MATCH.phase === 'live' ? 'БОЙ' : (MATCH.phase === 'roundEnd' ? 'КОНЕЦ РАУНДА' : 'МАТЧ'));
@@ -5496,19 +5611,21 @@ function renderBuy() {
   const team = MATCH.team || 'ussr';
   const cls = MATCH.cls || 'assault';
   const arsenal = (ARSENAL[team] || ARSENAL.ussr)[cls] || (ARSENAL[team] || ARSENAL.ussr).assault;
+  const fullBag = ownedWeaponCount() >= MAX_WEAPONS;
   HU.buyList.innerHTML = arsenal.map(id => {
     const w = WEAPONS[id];
     const st = PLAYER.weapons[id];
     const owned = st && st.owned;
     const price = owned ? Math.round(w.price * 0.5) : w.price;
-    const can = MATCH.money >= price;
+    const capped = !owned && fullBag;                 /* в рюкзаке уже 4 оружия */
+    const can = MATCH.money >= price && !capped;
     return '<div class="buy-card' + (owned ? ' owned' : '') + '">' +
       '<div class="bc-top"><span class="bc-name">' + w.name + '</span><span class="bc-role">' + w.role + '</span></div>' +
       '<div class="bc-stats">Урон ' + w.dmg + (w.pellets > 1 ? '×' + w.pellets : '') +
       ' · Маг ' + w.magSize + ' · ' + (w.auto ? 'авто' : 'одиночн.') + '</div>' +
       '<div class="bc-foot"><span class="bc-price">' + (owned ? 'патроны · ' : '') + price + ' ₽</span>' +
       '<button class="btn bc-buy" data-w="' + id + '"' + (can ? '' : ' disabled') + '>' +
-      (owned ? 'Докупить' : 'Купить') + '</button></div>' +
+      (capped ? 'Лимит ' + MAX_WEAPONS : (owned ? 'Докупить' : 'Купить')) + '</button></div>' +
       (id === (DEFAULT_PRIMARY[team] && DEFAULT_PRIMARY[team][cls]) ? '<span class="bc-tag">СТАРТОВОЕ</span>' : '') +
       '</div>';
   }).join('') + mortarBuyCard(cls);
@@ -5517,7 +5634,8 @@ function renderBuy() {
   if (HU.buyTimer) HU.buyTimer.textContent = fmtTime(MATCH.buyT);
   const hint = $('buyHint');
   if (hint) hint.textContent = 'Личный бюджет: ' + Math.round(MATCH.money) + ' ₽. Если он обнулится — получишь дотацию ' +
-    GAME_CFG.stipend + ' ₽ из госбюджета команды. Оружие также можно найти на складе или подобрать с убитого врага.';
+    GAME_CFG.stipend + ' ₽ из госбюджета команды. Оружие также можно найти на складе или подобрать с убитого врага: У — взять, Й — выкинуть. В рюкзаке ' +
+    ownedWeaponCount() + ' / ' + MAX_WEAPONS + ' оружия (максимум ' + MAX_WEAPONS + ').';
 }
 
 function buyWeapon(id) {
@@ -5525,6 +5643,10 @@ function buyWeapon(id) {
   const w = WEAPONS[id], st = PLAYER.weapons[id];
   if (!w || !st) return;
   const owned = st.owned;
+  if (!owned && ownedWeaponCount() >= MAX_WEAPONS) {
+    toast('Максимум ' + MAX_WEAPONS + ' оружия — лишнее можно выкинуть в бою на Й', 1900);
+    return;
+  }
   const price = owned ? Math.round(w.price * 0.5) : w.price;
   if (MATCH.money < price) { toast('Не хватает денег: нужно ' + price + ' ₽', 1600); return; }
   MATCH.money -= price;
@@ -5769,6 +5891,10 @@ window.__DBG = {
   losClear: losClear, wallDist: wallDist, shotRay: shotRay, botPickTarget: botPickTarget,
   STATS: STATS, camera: camera, scene: scene, renderer: renderer,
   stanceSpreadK: stanceSpreadK, stanceRecoilK: stanceRecoilK, bipodReady: bipodReady,
+  MAX_WEAPONS: MAX_WEAPONS, ownedWeaponCount: ownedWeaponCount,
+  takeNearbyWeapon: takeNearbyWeapon, nearestWeaponPickup: nearestWeaponPickup,
+  dropCurrentWeapon: dropCurrentWeapon, addPickup: addPickup, takePickup: takePickup,
+  updatePickups: updatePickups, updatePickupHint: updatePickupHint, removePickupMesh: removePickupMesh,
   MORTARS: MORTARS, SHELLS: SHELLS, GRENADES: GRENADES,
   startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon, buyMortarAmmo: buyMortarAmmo,
   fireMortar: fireMortar, tryMountMortar: tryMountMortar, dismountMortar: dismountMortar, mountMortar: mountMortar, deployPlayerMortar: deployPlayerMortar,
