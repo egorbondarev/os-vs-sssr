@@ -201,6 +201,16 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
 #crosshair.ads::before, #crosshair.ads::after { background: rgba(255, 214, 130, .95); }
 #crosshair.scope { opacity: 0; }
 
+/* индикатор стойки (стоя / присед / лёжа / сошки) */
+#stanceTag {
+  position: absolute; left: 50%; top: 50%; margin: 22px 0 0 0;
+  transform: translateX(-50%); z-index: 4; pointer-events: none;
+  font-family: ui-monospace, "Consolas", monospace; font-size: 11px;
+  letter-spacing: .14em; color: rgba(232, 238, 246, .72);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .85); opacity: .9; white-space: nowrap;
+}
+#stanceTag.bipod { color: #ffd066; text-shadow: 0 0 6px rgba(255, 190, 70, .55), 0 1px 2px rgba(0, 0, 0, .9); }
+
 /* ---------------- оптика снайперки (ПКМ) ---------------- */
 #scope {
   position: absolute; left: 50%; top: 50%; width: 74vmin; height: 74vmin; margin: -37vmin 0 0 -37vmin;
@@ -320,6 +330,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
     <div id="toast"></div>
     <div id="hint"></div>
     <div id="crosshair"></div>
+    <div id="stanceTag"></div>
     <div id="scope"><i></i></div>
     <div id="flash"></div>
     <div id="vign"></div>
@@ -350,6 +361,10 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
         <li><kbd>R</kbd><span>перезарядка</span></li>
         <li><kbd>G</kbd><span>способность класса</span></li>
         <li><kbd>SHIFT</kbd><span>бег</span></li>
+        <li><kbd>C</kbd><span>присед</span></li>
+        <li><kbd>M / ь</kbd><span>лечь</span></li>
+        <li><kbd>SPACE</kbd><span>прыжок</span></li>
+        <li><kbd>Z / я</kbd><span>сошки (пулемёт)</span></li>
         <li><kbd>ESC</kbd><span>пауза</span></li>
       </ul>
       <div class="menu-actions">
@@ -3344,6 +3359,7 @@ const PLAYER = {
   invuln: 0, bob: 0, bobT: 0, recoil: 0, kick: 0,
   respawnT: 0, abilityCd: 0, lastHitBy: null, sprint: false,
   strafeLean: 0, steps: 0, aim: 0,
+  stance: 'stand', eyeH: EYE, jumpH: 0, vy: 0, onGround: true, bipod: false,
   weapons: {}
 };
 WEAPON_IDS.forEach(id => { PLAYER.weapons[id] = { owned: false, mag: 0, reserve: 0 }; });
@@ -3351,6 +3367,58 @@ WEAPON_IDS.forEach(id => { PLAYER.weapons[id] = { owned: false, mag: 0, reserve:
 const keys = {};
 const MOUSE = { down: false, right: false, locked: false, sens: 1.0 };
 let shaking = 0;
+
+/* ---------------- стойки: стоя / присед / лёжа + сошки ----------------
+   eyeH — плавно меняющаяся высота глаз (см); прыжок — отдельная вертикаль
+   (jumpH, см над землёй) с гравитацией. Сошки доступны только пулемётам
+   (view 'lmg'), разворачиваются в положении лёжа и резко снижают разброс/отдачу. */
+const STANCE_H    = { stand: EYE, crouch: 112, prone: 52 };   /* высота глаз, см */
+const STANCE_SPD  = { stand: 1, crouch: 0.52, prone: 0.20 };  /* множитель скорости */
+const STANCE_BOB  = { stand: 1, crouch: 0.62, prone: 0.30 };  /* покачивание */
+const STANCE_SPREAD = { stand: 1, crouch: 0.80, prone: 0.62 };/* разброс от стойки */
+const GRAV = 950;        /* см/с² */
+const JUMP_V = 320;      /* начальная скорость прыжка, см/с */
+
+function isMG() { const w = wcfg(); return !!(w && w.view === 'lmg'); }
+function bipodReady() { return !!(PLAYER.bipod && PLAYER.stance === 'prone'); }
+function setStance(s) {
+  if (PLAYER.stance === s) return;
+  if (s !== 'prone' && PLAYER.bipod) PLAYER.bipod = false;   /* без лёжа сошки складываются */
+  PLAYER.stance = s;
+}
+function toggleProne() {
+  if (PLAYER.respawnT > 0) return;
+  setStance(PLAYER.stance === 'prone' ? 'stand' : 'prone');
+  if (PLAYER.stance === 'prone') toast('Лёжа', 900);
+}
+function toggleCrouch() {
+  if (PLAYER.respawnT > 0) return;
+  setStance(PLAYER.stance === 'crouch' ? 'stand' : 'crouch');
+}
+function doJump() {
+  if (PLAYER.respawnT > 0 || !PLAYER.onGround) return;
+  if (PLAYER.stance === 'prone') setStance('crouch');       /* из лёжа сначала поднимаемся */
+  if (PLAYER.bipod) PLAYER.bipod = false;
+  PLAYER.vy = JUMP_V; PLAYER.onGround = false;
+}
+function toggleBipod() {
+  if (PLAYER.respawnT > 0) return;
+  if (!isMG()) { toast('Сошки только для пулемётов', 1300); return; }
+  if (PLAYER.bipod) { PLAYER.bipod = false; toast('Сошки сложены', 1100); return; }
+  PLAYER.bipod = true;
+  setStance('prone');
+  toast('Сошки развёрнуты · ' + (wcfg() ? wcfg().short : '') + ' · лёжа', 1500);
+}
+function stanceSpreadK() {
+  let k = STANCE_SPREAD[PLAYER.stance] || 1;
+  if (bipodReady()) k *= 0.20;                /* сошки: разброс впятеро меньше */
+  return k;
+}
+function stanceRecoilK() {
+  let k = PLAYER.stance === 'prone' ? 0.70 : PLAYER.stance === 'crouch' ? 0.85 : 1;
+  if (bipodReady()) k *= 0.30;                /* сошки: отдача почти гасится */
+  return k;
+}
 
 /* ---------------- прицеливание (ПКМ) ----------------
    IRON — прицельные приспособления модели (вид от первого лица):
@@ -3511,7 +3579,7 @@ function freeSpot(x, y, r) {
 
 /* ---------------- камера ---------------- */
 function syncCamera() {
-  camera.position.set(wx(PLAYER.x), EYE + Math.sin(PLAYER.bobT * 2) * PLAYER.bob, wz(PLAYER.y));
+  camera.position.set(wx(PLAYER.x), PLAYER.eyeH + PLAYER.jumpH + Math.sin(PLAYER.bobT * 2) * PLAYER.bob, wz(PLAYER.y));
   camera.rotation.y = -(PLAYER.yaw + Math.PI / 2);
   camera.rotation.x = PLAYER.pitch + PLAYER.kick;
   camera.rotation.z = Math.sin(PLAYER.bobT) * PLAYER.bob * 0.004 + (PLAYER.strafeLean || 0);
@@ -3801,8 +3869,9 @@ function fireWeapon() {
   PLAYER.fireCd = w.cd;
   PLAYER.recoil = 1;
   const ae = aimEase(), adsK = 1 - ae * .45;
-  PLAYER.kick += (w.pellets > 1 ? .04 : .018) * adsK;
-  shaking = Math.max(shaking, (w.pellets > 1 ? 2.4 : 1.8) * (1 - ae * .4));
+  const rk = stanceRecoilK();          /* лёжа / сошки гасят отдачу */
+  PLAYER.kick += (w.pellets > 1 ? .04 : .018) * adsK * rk;
+  shaking = Math.max(shaking, (w.pellets > 1 ? 2.4 : 1.8) * (1 - ae * .4) * rk);
 
   const pellets = w.pellets || 1;
   const mp = muzzleLocal(new THREE.Vector3());
@@ -3814,7 +3883,8 @@ function fireWeapon() {
   muzzleSprite.material.opacity = .95;
   muzzleSprite.scale.setScalar(w.pellets > 1 ? 70 : 46);
 
-  const spreadK = lerp(1, adsCfg().spreadK, ae);   /* в прицеле разброс меньше */
+  const spreadK = lerp(1, adsCfg().spreadK, ae) * stanceSpreadK();   /* прицел + стойка + сошки */
+  const h0 = PLAYER.eyeH + PLAYER.jumpH;   /* ствол на высоте глаз: присед / лёжа / прыжок */
   for (let i = 0; i < pellets; i++) {
     const spread = w.spread * spreadK * (pellets > 1 ? rand(.4, 1) : 1);
     const yaw = PLAYER.yaw + rand(-spread, spread);
@@ -3823,7 +3893,7 @@ function fireWeapon() {
     const maxD = 1400;
     const slope = Math.tan(pitch);
     /* трасса с учётом высоты: низкие укрытия (мешки, баррикады) пуля перелетает */
-    const shot = shotRay(PLAYER.x, PLAYER.y, dx, dy, EYE, slope, maxD);
+    const shot = shotRay(PLAYER.x, PLAYER.y, dx, dy, h0, slope, maxD);
     let best = null, bestT = shot.t;
     for (const e of ENEMIES) {
       if (e.dead || e.team === MATCH.team) continue;   /* союзников не задеваем */
@@ -3832,7 +3902,7 @@ function fireWeapon() {
       if (t <= 0 || t > bestT) continue;
       const perp = Math.abs(ex * dy - ey2 * dx);
       if (perp >= e.r + 5) continue;
-      const hy = EYE + slope * t * S;                  /* высота пули у бойца, см */
+      const hy = h0 + slope * t * S;                  /* высота пули у бойца, см */
       if (hy < 0 || hy > (e.cls === 'mg' ? 220 : 197)) continue;   /* выше головы — мимо */
       best = e; bestT = t;
     }
@@ -3874,6 +3944,7 @@ function switchWeapon(k) {
   PLAYER.weapon = k;
   PLAYER.reloading = 0;
   PLAYER.aim = 0;
+  if (PLAYER.bipod && !isMG()) { PLAYER.bipod = false; }   /* ушли с пулемёта — сошки складываются */
   PLAYER.fireCd = Math.max(PLAYER.fireCd, .2);
   buildViewGun(k);
   sfx.swap();
@@ -4120,7 +4191,10 @@ function bindInput() {
     }
     if (e.code === 'KeyR') startReload();
     if (e.code === 'KeyG') useAbility();
-    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'Space') { e.preventDefault(); doJump(); }              /* прыжок */
+    if (e.code === 'KeyC') toggleCrouch();                                 /* присед */
+    if (e.code === 'KeyM') toggleProne();                                  /* ь — лёжа */
+    if (e.code === 'KeyZ') toggleBipod();                                  /* я — сошки (только пулемёт) */
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; MOUSE.down = false; MOUSE.right = false; });
@@ -4179,15 +4253,30 @@ function updatePlayer(dt) {
     if (PLAYER.reloading <= 0) { PLAYER.reloading = 0; finishReload(); }
   }
 
+  /* стойка: плавно тянем высоту глаз к целевой (стоя / присед / лёжа) */
+  PLAYER.eyeH = lerp(PLAYER.eyeH, STANCE_H[PLAYER.stance] || EYE, Math.min(1, dt * 11));
+
+  /* прыжок: вертикальная физика (jumpH — высота над землёй, см) */
+  if (!PLAYER.onGround || PLAYER.jumpH > 0) {
+    PLAYER.vy -= GRAV * dt;
+    PLAYER.jumpH += PLAYER.vy * dt;
+    if (PLAYER.jumpH <= 0) { PLAYER.jumpH = 0; PLAYER.vy = 0; PLAYER.onGround = true; }
+  }
+
   let mx = 0, my = 0;
   if (keys.KeyW || keys.ArrowUp) my += 1;
   if (keys.KeyS || keys.ArrowDown) my -= 1;
   if (keys.KeyD || keys.ArrowRight) mx += 1;
   if (keys.KeyA || keys.ArrowLeft) mx -= 1;
-  PLAYER.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && !MOUSE.right;
 
+  /* сошки: попытка идти складывает их и поднимает бойца */
+  if ((mx || my) && PLAYER.bipod) { PLAYER.bipod = false; setStance('stand'); }
+
+  PLAYER.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && !MOUSE.right && PLAYER.stance === 'stand';
+  const stanceSpd = STANCE_SPD[PLAYER.stance] || 1;
+  const bobK = STANCE_BOB[PLAYER.stance] || 1;
   const ae = aimEase(), adsMove = lerp(1, adsCfg().moveK, ae);
-  const sp = (PLAYER.sprint ? 420 : 250) * adsMove;
+  const sp = (PLAYER.sprint ? 420 : 250) * adsMove * stanceSpd;
   if (mx || my) {
     const len = Math.hypot(mx, my);
     const fwd = { x: Math.cos(PLAYER.yaw), y: Math.sin(PLAYER.yaw) };
@@ -4195,8 +4284,8 @@ function updatePlayer(dt) {
     const vx = (fwd.x * my + right.x * mx) / len * sp;
     const vy = (fwd.y * my + right.y * mx) / len * sp;
     movePlayer(vx * dt / S, vy * dt / S);
-    PLAYER.bobT += dt * (PLAYER.sprint ? 18 : 12);
-    PLAYER.bob = lerp(PLAYER.bob, (PLAYER.sprint ? 4.2 : 2.6) * (1 - ae * .75), dt * 6);
+    PLAYER.bobT += dt * (PLAYER.sprint ? 18 : 12) * bobK;
+    PLAYER.bob = lerp(PLAYER.bob, (PLAYER.sprint ? 4.2 : 2.6) * (1 - ae * .75) * bobK, dt * 6);
     PLAYER.steps += dt;
     if (PLAYER.steps > (PLAYER.sprint ? .23 : .34)) { PLAYER.steps = 0; sfx.step(); }
   } else {
@@ -4698,6 +4787,8 @@ function respawnPlayer() {
   PLAYER.invuln = 2.2;
   PLAYER.reloading = 0;
   PLAYER.pitch = 0;
+  PLAYER.stance = 'stand'; PLAYER.eyeH = EYE; PLAYER.jumpH = 0; PLAYER.vy = 0;
+  PLAYER.onGround = true; PLAYER.bipod = false;
   PLAYER.respawnT = 0;
   PLAYER.lastHitBy = null;
   PLAYER.yaw = spawnYaw(MATCH.team, at);
@@ -4802,6 +4893,8 @@ function startRound() {
   PLAYER.hp = PLAYER.maxhp;
   PLAYER.invuln = 0;
   PLAYER.lastHitBy = null;
+  PLAYER.stance = 'stand'; PLAYER.eyeH = EYE; PLAYER.jumpH = 0; PLAYER.vy = 0;
+  PLAYER.onGround = true; PLAYER.bipod = false;
   /* ставим игрока на его спавн (фон), но фаза — закупка в вертолёте */
   const at = teamSpawnPoint(MATCH.team);
   PLAYER.x = at.x; PLAYER.y = at.y;
@@ -4981,6 +5074,7 @@ const HU = {
   weaponName: $('weaponName'), ammoNum: $('ammoNum'), weaponSlots: $('weaponSlots'),
   clsName: $('clsName'), clsAbility: $('clsAbility'), abCd: $('abCd'),
   killNum: $('killNum'), deathNum: $('deathNum'), teamTag: $('teamTag'),
+  stanceTag: $('stanceTag'),
   targetNum: $('targetNum'), targetLabel: $('targetLabel'),
   buyTimer: $('buyTimer'), buyMoney: $('buyMoney'), buyBudget: $('buyBudget'),
   buyList: $('buyList'), buyHint: $('buyHint')
@@ -5098,6 +5192,16 @@ function updateHud() {
   if (HU.phaseTag) {
     HU.phaseTag.textContent = MATCH.phase === 'buy' ? 'ЗАКУПКА' :
       (MATCH.phase === 'live' ? 'БОЙ' : (MATCH.phase === 'roundEnd' ? 'КОНЕЦ РАУНДА' : 'МАТЧ'));
+  }
+  if (HU.stanceTag) {
+    const pos = PLAYER.stance === 'prone' ? 'ЛЁЖА' : PLAYER.stance === 'crouch' ? 'ПРИСЕД' : 'СТОЯ';
+    if (PLAYER.bipod) {
+      HU.stanceTag.textContent = 'СОШКИ · ' + pos;
+      HU.stanceTag.classList.add('bipod');
+    } else {
+      HU.stanceTag.textContent = pos;
+      HU.stanceTag.classList.remove('bipod');
+    }
   }
   if (HU.timer) HU.timer.textContent = fmtTime(MATCH.phase === 'buy' ? MATCH.buyT : MATCH.liveT);
 }
@@ -5429,6 +5533,7 @@ window.__DBG = {
   teamSpawnPoint: teamSpawnPoint, spawnYaw: spawnYaw, solidAt: solidAt,
   losClear: losClear, wallDist: wallDist, shotRay: shotRay, botPickTarget: botPickTarget,
   STATS: STATS, camera: camera, scene: scene, renderer: renderer,
+  stanceSpreadK: stanceSpreadK, stanceRecoilK: stanceRecoilK, bipodReady: bipodReady,
   MORTARS: MORTARS, SHELLS: SHELLS, GRENADES: GRENADES,
   startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon,
   useAbility: useAbility, addScore: addScore, endRound: endRound, nextRoundOrEnd: nextRoundOrEnd,
