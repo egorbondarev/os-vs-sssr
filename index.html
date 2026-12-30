@@ -568,6 +568,11 @@ const WEAPONS = {
     dmg: 27, magSize: 100, cd: 0.07, spread: 0.085, reload: 3.6,
     pellets: 1, auto: true, col: 0xffd060, tracer: 0xffd060
   },
+  ptrd: {
+    name: 'ПТРД', short: 'ПТРД', role: 'Противотанковое ружьё', view: 'atrifle', team: 'ussr', price: 520,
+    dmg: 130, magSize: 1, cd: 1.0, spread: 0.004, reload: 2.6,
+    pellets: 1, auto: false, col: 0xcfe4ff, tracer: 0xcfe4ff
+  },
 
   /* ---------- СТРАНЫ ОСИ ---------- */
   luger: {
@@ -599,6 +604,12 @@ const WEAPONS = {
     name: 'MG-32', short: 'MG-32', role: 'Пулемёт', view: 'lmg', team: 'axis', price: 320,
     dmg: 25, magSize: 75, cd: 0.07, spread: 0.07, reload: 3.4,
     pellets: 1, auto: true, col: 0xffd060, tracer: 0xffd060
+  },
+  panzerfaust: {
+    name: 'Панцерфауст', short: 'ПАНЦЕРФАУСТ', role: 'Противотанковое орудие', view: 'launcher', team: 'axis', price: 480,
+    dmg: 110, magSize: 1, cd: 1.1, spread: 0.02, reload: 3.0,
+    pellets: 1, auto: false, col: 0xffb060, tracer: 0xffcf80,
+    explosive: true, radius: 120
   }
 };
 const WEAPON_IDS = Object.keys(WEAPONS);
@@ -612,7 +623,8 @@ const ARSENAL = {
     engineer: ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
     radioman: ['pm', 'tt33', 'ppsh41', 'mosin', 'tozb'],
     sniper:   ['pm', 'mosin_scoped', 'svd'],
-    mg:       ['ds39', 'sg43']
+    mg:       ['ds39', 'sg43'],
+    support:  ['pm', 'ptrd']
   },
   axis: {
     assault:  ['luger', 'mp40', 'stg44', 'mauser98'],
@@ -620,14 +632,15 @@ const ARSENAL = {
     engineer: ['luger', 'mp40', 'stg44', 'mauser98'],
     radioman: ['luger', 'mp40', 'stg44', 'mauser98'],
     sniper:   ['luger', 'fg42'],
-    mg:       ['mg32', 'luger']
+    mg:       ['mg32', 'luger'],
+    support:  ['luger', 'panzerfaust']
   }
 };
 
 /* ---- основное (стартовое) оружие класса у каждой стороны ---- */
 const DEFAULT_PRIMARY = {
-  ussr: { assault: 'ppsh41', medic: 'ppsh41', mg: 'ds39', engineer: 'tozb', radioman: 'ppsh41', sniper: 'mosin_scoped' },
-  axis: { assault: 'stg44', medic: 'mp40', mg: 'mg32', engineer: 'mp40', radioman: 'stg44', sniper: 'fg42' }
+  ussr: { assault: 'ppsh41', medic: 'ppsh41', mg: 'ds39', engineer: 'tozb', radioman: 'ppsh41', sniper: 'mosin_scoped', support: 'ptrd' },
+  axis: { assault: 'stg44', medic: 'mp40', mg: 'mg32', engineer: 'mp40', radioman: 'stg44', sniper: 'fg42', support: 'panzerfaust' }
 };
 
 /* ---- классы ---- */
@@ -661,9 +674,14 @@ const CLASSES = {
     name: 'СНАЙПЕР', short: 'СНАЙП', hp: 100,
     ability: '—', abilityCd: 0, abilityIcon: '—',
     desc: 'Снайперская винтовка своей стороны, точный огонь на дальней дистанции.'
+  },
+  support: {
+    name: 'СИЛЫ ПОДДЕРЖКИ', short: 'ПОДДЕРЖ', hp: 110,
+    ability: '—', abilityCd: 0, abilityIcon: '—',
+    desc: 'Пистолет (ПМ / Люгер) и противотанковое оружие своей стороны — ПТРД у СССР, Панцерфауст у ОСИ. Тяжёлый удар по пехоте: ПТРД бьёт насквозь одной пулей, Панцерфауст — взрывом по площади.'
   }
 };
-const CLASS_ORDER = ['assault', 'medic', 'mg', 'engineer', 'radioman', 'sniper'];
+const CLASS_ORDER = ['assault', 'medic', 'mg', 'engineer', 'radioman', 'sniper', 'support'];
 
 /* ---- миномёт инженера ---- */
 const MORTAR = {
@@ -3460,7 +3478,9 @@ const IRON = {
   rifle:   { s: 6.3,  fz: -42, fb: 1.9,  rz: 4, rb: 5.3,  gap: 1.8, pw: 1.2 },
   lmg:     { s: 6.65, fz: -42, fb: 2.8,  rz: 6, rb: 5.75, gap: 2.0, pw: 1.2 },
   shotgun: { s: 6.0,  fz: -36, fb: 4.7,  rz: 4, rb: 3.5,  gap: 1.8, pw: 1.2 },
-  sniper:  { s: 7.5,  fz: -42, fb: 5.0,  rz: 4, rb: 6.0,  gap: 1.8, pw: 1.2 }
+  sniper:  { s: 7.5,  fz: -42, fb: 5.0,  rz: 4, rb: 6.0,  gap: 1.8, pw: 1.2 },
+  atrifle: { s: 7.0,  fz: -48, fb: 3.4,  rz: 4, rb: 5.8,  gap: 1.8, pw: 1.2 },
+  launcher:{ s: 6.0,  fz: -22, fb: 4.2,  rz: 4, rb: 4.8,  gap: 2.2, pw: 1.4 }
 };
 let SIGHTMAT = null;   /* общий неосвещённый материал прицельных приспособлений */
 function addSights(g, kind) {
@@ -3483,7 +3503,9 @@ const ADS = {
   rifle:   { fov: 54, sens: .60, spreadK: .50, moveK: .68, sight: IRON.rifle.s, z: -32, rate: .16 },
   lmg:     { fov: 58, sens: .62, spreadK: .62, moveK: .62, sight: IRON.lmg.s, z: -32, rate: .20 },
   shotgun: { fov: 64, sens: .72, spreadK: .82, moveK: .76, sight: IRON.shotgun.s, z: -34, rate: .18 },
-  sniper:  { fov: 22, sens: .30, spreadK: .10, moveK: .58, sight: IRON.sniper.s, z: -32, rate: .15, scope: true }
+  sniper:  { fov: 22, sens: .30, spreadK: .10, moveK: .58, sight: IRON.sniper.s, z: -32, rate: .15, scope: true },
+  atrifle: { fov: 34, sens: .42, spreadK: .22, moveK: .58, sight: IRON.atrifle.s, z: -32, rate: .17 },
+  launcher:{ fov: 66, sens: .68, spreadK: .88, moveK: .72, sight: IRON.launcher.s, z: -34, rate: .19 }
 };
 function adsCfg() {
   const w = WEAPONS[PLAYER.weapon];
@@ -3710,6 +3732,38 @@ function buildViewGun(kind) {
     g.add(box(2, 3, 8, steel, 0, 4, -42));
     g.add(box(7.2, 10, 8.5, glove, 0.4, -11, 5.4));
     g.add(box(4.2, 5.5, 7, glove, 2.6, -6, -22));
+  } else if (kind === 'atrifle') {
+    /* ПТРД — длинное тяжёлое противотанковое ружьё с сошками и дульным тормозом */
+    g.add(box(6, 8, 46, dark, 0, 0, -12));
+    g.add(box(6.5, 3.2, 46, steel, 0, 4, -12));
+    g.add(cyl(2.6, 42, steel, 0, 0.6, -40, 8).rotateX(Math.PI / 2));
+    g.add(cyl(3.6, 8, mat('metal', 0x2a2e32, .6, .5), 0, 0.6, -62, 12).rotateX(Math.PI / 2));
+    addSights(g, 'atrifle');
+    g.add(box(6, 6, 20, wood, 0, -1, -28));
+    g.add(box(6, 11, 8, wood, 0, -9, 8));
+    g.add(box(4, 3, 2.4, steel, 0, -4, 3));
+    /* сошки */
+    g.add(box(1.6, 10, 1.6, steel, -3, -8, -44));
+    g.add(box(1.6, 10, 1.6, steel, 3, -8, -44));
+    g.add(box(7.2, 10, 8.5, glove, 0.5, -11, 8));
+    g.add(box(4.5, 6, 7, glove, 2.6, -5, -30));
+  } else if (kind === 'launcher') {
+    /* Панцерфауст — труба с конической боевой частью и спуском */
+    const tubeM = mat('metal', 0x3a4038, .6, .45);
+    const headM = mat('metal', 0x50564a, .55, .5);
+    g.add(cyl(3.2, 50, tubeM, 0, 0, -22, 12).rotateX(Math.PI / 2));
+    g.add(cyl(4.6, 12, headM, 0, 0, -50, 14).rotateX(Math.PI / 2));
+    const coneW = new THREE.Mesh(GEO.cone, headM);
+    coneW.scale.set(10, 16, 10);
+    coneW.position.set(0, 0, -62);
+    coneW.rotation.x = -Math.PI / 2;
+    coneW.castShadow = true; coneW.receiveShadow = true;
+    g.add(coneW);
+    g.add(box(3, 8, 5, dark, 0, -6, -8));
+    g.add(box(2.2, 4, 8, dark, 0, -3, -2));
+    addSights(g, 'launcher');
+    g.add(box(7.2, 10, 8.5, glove, 0.5, -9, -4));
+    g.add(box(4.5, 6, 7, glove, 2.6, -4, -16));
   }
   g.position.set(24, -18, -46);
   g.rotation.y = -.10;
@@ -3956,7 +4010,11 @@ function fireWeapon() {
     }
     const hitX = PLAYER.x + dx * bestT, hitY = PLAYER.y + dy * bestT;
     const ey = Math.max(6, EYE + slope * bestT * S);
-    if (best) {
+    if (w.explosive) {
+      /* противотанковый выстрел (Панцерфауст): взрыв по площади в точке попадания */
+      explosionAt(hitX, hitY, w.radius || 100, w.dmg, MATCH.team);
+      spawnSpark(wx(hitX), ey, wz(hitY), 0xffb050, 8, 180);
+    } else if (best) {
       hurtBot(best, w.dmg, PLAYER, dx, dy);
       spawnBlood(wx(hitX), ey, wz(hitY), Math.atan2(dy, dx));
     } else {
@@ -4094,7 +4152,7 @@ function takePickup(p) {
       }
       st.owned = true;
       st.mag = p.mag !== undefined ? p.mag : w.magSize;
-      st.reserve = p.reserve !== undefined ? p.reserve : w.magSize * 3;
+      st.reserve = p.reserve !== undefined ? p.reserve : Math.max(w.magSize * 3, 12);
       PLAYER.weapon = t;
       PLAYER.reloading = 0;
       PLAYER.aim = 0;
@@ -4102,7 +4160,7 @@ function takePickup(p) {
       buildViewGun(t);
       buildWeaponSlots();
     } else {
-      st.reserve += w.magSize * 2;
+      st.reserve += Math.max(w.magSize * 2, 6);
     }
     toast('Взято: ' + w.name);
     sfx.pick();
@@ -4590,9 +4648,9 @@ function updatePlayer(dt) {
 const ENEMIES = [];       /* все боты (обеих команд) */
 const BOTS = [];          /* ростер: имя, команда, класс */
 
-const BOT_SPEED = { assault: 128, medic: 130, mg: 104, engineer: 112, radioman: 120 };
-const BOT_FIRE = { pistol: 0.7, smg: 0.45, rifle: 0.6, lmg: 0.35, shotgun: 1.0, sniper: 1.5 };
-const BOT_RANGE = { pistol: 180, smg: 250, rifle: 350, lmg: 400, shotgun: 160, sniper: 520 };
+const BOT_SPEED = { assault: 128, medic: 130, mg: 104, engineer: 112, radioman: 120, sniper: 122, support: 112 };
+const BOT_FIRE = { pistol: 0.7, smg: 0.45, rifle: 0.6, lmg: 0.35, shotgun: 1.0, sniper: 1.5, atrifle: 1.5, launcher: 2.0 };
+const BOT_RANGE = { pistol: 180, smg: 250, rifle: 350, lmg: 400, shotgun: 160, sniper: 520, atrifle: 560, launcher: 300 };
 
 const MATCH = {
   phase: 'menu',          /* menu | buy | live | roundEnd | matchEnd */
@@ -5137,7 +5195,15 @@ function resetLoadout() {
   PLAYER.weapons[startWep].owned = true;
   const wsrc = WEAPONS[startWep];
   PLAYER.weapons[startWep].mag = wsrc.magSize;
-  PLAYER.weapons[startWep].reserve = wsrc.magSize * 3;
+  PLAYER.weapons[startWep].reserve = Math.max(wsrc.magSize * 3, 12);
+  /* силы поддержки дополнительно несут пистолет своей стороны (ПМ / Люгер) */
+  if (clsKey === 'support') {
+    const side = (MATCH.team === 'axis') ? 'luger' : 'pm';
+    const sst = PLAYER.weapons[side] || (PLAYER.weapons[side] = { owned: false, mag: 0, reserve: 0 });
+    sst.owned = true;
+    sst.mag = WEAPONS[side].magSize;
+    sst.reserve = Math.max(WEAPONS[side].magSize * 3, 12);
+  }
   PLAYER.weapon = startWep;
   PLAYER.reloading = 0; PLAYER.fireCd = 0; PLAYER.abilityCd = 0;
   PLAYER.mortar = null; PLAYER.mounted = null; PLAYER.mortarAmmo = MORTAR.baseAmmo;
@@ -5149,7 +5215,7 @@ function refillOwnedWeapons() {
     if (!st || !st.owned) continue;
     const w = WEAPONS[k];
     st.mag = w.magSize;
-    st.reserve = w.magSize * 3;
+    st.reserve = Math.max(w.magSize * 3, 12);
   }
 }
 
@@ -5347,7 +5413,7 @@ function tone(freq, dur, type, vol, slideTo) {
 }
 const sfx = {
   shot(kind) {
-    const heavy = kind === 'lmg' || kind === 'shotgun';
+    const heavy = kind === 'lmg' || kind === 'shotgun' || kind === 'atrifle' || kind === 'launcher';
     noiseHit(heavy ? .16 : .09, heavy ? .5 : .34, heavy ? 1200 : 1800, .7, 'lowpass');
     tone(heavy ? 70 : 110, .08, 'square', .16, 40);
   },
@@ -5652,7 +5718,7 @@ function buyWeapon(id) {
   MATCH.money -= price;
   st.owned = true;
   st.mag = w.magSize;
-  st.reserve = w.magSize * 3;
+  st.reserve = Math.max(w.magSize * 3, 12);
   PLAYER.weapon = id;
   PLAYER.reloading = 0;
   buildViewGun(id);
