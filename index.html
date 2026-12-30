@@ -372,7 +372,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
         <li><kbd>M / ь</kbd><span>лечь</span></li>
         <li><kbd>SPACE</kbd><span>прыжок</span></li>
         <li><kbd>Z / я</kbd><span>сошки (пулемёт)</span></li>
-        <li><kbd>ESC</kbd><span>пауза</span></li>
+        <li><kbd>ESC</kbd><span>пауза · смена стороны и класса</span></li>
       </ul>
       <div class="menu-actions">
         <button id="toTeamBtn" class="btn">В бой</button>
@@ -461,6 +461,7 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
       <p id="buyHint" class="select-hint"></p>
       <div class="menu-actions">
         <button id="buyReadyBtn" class="btn">Готов · высадиться</button>
+        <button id="switchBuyBtn" class="btn secondary">Сменить сторону / класс</button>
       </div>
     </div>
   </div>
@@ -500,7 +501,35 @@ kbd { display: inline-block; font-family: var(--cond); font-size: 12px; letter-s
       <p class="lead">Бой ждёт. Команда не забудет.</p>
       <div class="stack">
         <button id="resumeBtn" class="btn">Продолжить</button>
+        <button id="switchBtn" class="btn secondary">Сменить сторону / класс</button>
         <button id="pauseMenuBtn" class="btn secondary">Выйти в меню</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= СМЕНА СТОРОНЫ / КЛАССА В БОЮ ================= -->
+  <div id="switchSel" class="screen hidden">
+    <div class="card select-card">
+      <p class="kicker">СМЕНА В БОЮ · СТОРОНА И КЛАСС</p>
+      <h2>Перейти на другую сторону</h2>
+      <div class="team-pick">
+        <button id="sw_team_ussr" class="team-btn ussr" type="button" data-team="ussr">
+          <span class="tb-kicker">КОМАНДА · СССР</span>
+          <span class="tb-title">СОВЕТСКИЙ СОЮЗ</span>
+          <span class="tb-sub" id="swUssrNote">Перейти за красных</span>
+        </button>
+        <button id="sw_team_axis" class="team-btn axis" type="button" data-team="axis">
+          <span class="tb-kicker">КОМАНДА · ОСЬ</span>
+          <span class="tb-title">СТРАНЫ ОСИ</span>
+          <span class="tb-sub" id="swAxisNote">Перейти за синих</span>
+        </button>
+      </div>
+      <p class="set-kicker">КЛАСС</p>
+      <div id="swClassGrid" class="class-grid"></div>
+      <p id="swHint" class="select-hint"></p>
+      <div class="menu-actions">
+        <button id="swApplyBtn" class="btn">Применить и в бой</button>
+        <button id="swCancelBtn" class="btn secondary">Отмена</button>
       </div>
     </div>
   </div>
@@ -1154,7 +1183,7 @@ const els = {
   scope: $('scope'),
   vign: $('vign'), hurt: $('hurt'), lockNote: $('lockNote'),
   menu: $('menu'), teamSel: $('teamSel'), buy: $('buy'), pause: $('pause'),
-  roundEnd: $('roundEnd'), matchEnd: $('matchEnd')
+  roundEnd: $('roundEnd'), matchEnd: $('matchEnd'), switchSel: $('switchSel')
 };
 
 /* ---------- математика ---------- */
@@ -5506,7 +5535,7 @@ function flashScore(team) {
 }
 
 /* ---------------- экраны ---------------- */
-const SCREENS = ['menu', 'teamSel', 'buy', 'pause', 'roundEnd', 'matchEnd'];
+const SCREENS = ['menu', 'teamSel', 'buy', 'pause', 'roundEnd', 'matchEnd', 'switchSel'];
 function hideScreens() {
   SCREENS.forEach(n => { if (els[n]) els[n].classList.add('hidden'); });
 }
@@ -5825,6 +5854,108 @@ function togglePause() {
   }
 }
 
+/* ---------------- смена стороны / класса в бою ---------------- */
+const SWITCH = { team: 'ussr', cls: 'assault', origin: 'pause' };
+
+function openSwitch(origin) {
+  if (MATCH.phase !== 'live' && MATCH.phase !== 'buy') return;
+  SWITCH.team = MATCH.team;
+  SWITCH.cls = MATCH.cls;
+  SWITCH.origin = origin || (MATCH.phase === 'buy' ? 'buy' : 'pause');
+  if (MATCH.phase === 'live') MATCH.paused = true;
+  if (document.exitPointerLock) document.exitPointerLock();
+  MOUSE.down = false; MOUSE.right = false;
+  renderSwitch();
+  showScreen('switchSel');
+}
+
+function renderSwitch() {
+  ['ussr', 'axis'].forEach(id => {
+    const b = $('sw_team_' + id);
+    if (b) b.classList.toggle('sel', id === SWITCH.team);
+  });
+  const grid = $('swClassGrid');
+  if (grid) {
+    const prim = DEFAULT_PRIMARY[SWITCH.team] || DEFAULT_PRIMARY.ussr;
+    grid.innerHTML = CLASS_ORDER.map(id => {
+      const c = CLASSES[id];
+      const w = WEAPONS[prim[id]] || WEAPONS.pm;
+      return '<button class="class-card' + (id === SWITCH.cls ? ' sel' : '') + '" data-cls="' + id + '">' +
+        '<span class="cc-kicker">' + w.role + ' · ' + c.hp + ' HP</span>' +
+        '<span class="cc-name">' + c.name + '</span>' +
+        '<span class="cc-weap">' + w.name + '</span>' +
+        '<span class="cc-abil">Способность: ' + c.ability + (c.abilityCd ? ' (' + c.abilityCd + ' с)' : '') + '</span>' +
+        '</button>';
+    }).join('');
+  }
+  const hint = $('swHint');
+  if (hint) {
+    const ti = TEAM_INFO[SWITCH.team], c = CLASSES[SWITCH.cls];
+    const same = SWITCH.team === MATCH.team && SWITCH.cls === MATCH.cls;
+    hint.textContent = 'Сторона: ' + ti.full + ' · класс ' + c.name + ' (' + c.hp + ' HP). ' +
+      (same
+        ? 'Ничего не меняется — можно просто вернуться в бой.'
+        : 'Вы возродитесь на спавне новой стороны с её оружием. Счёт, казна и ваши фраги сохраняются.');
+  }
+}
+
+function applySwitch() {
+  const newTeam = SWITCH.team, newCls = SWITCH.cls;
+  if (newTeam === MATCH.team && newCls === MATCH.cls) { leaveSwitch(); return; }
+  MATCH.team = newTeam;
+  MATCH.cls = newCls;
+  MATCH.arsenal = (ARSENAL[newTeam] || ARSENAL.ussr)[newCls] || (ARSENAL[newTeam] || ARSENAL.ussr).assault;
+  resetLoadout();                 /* новое стартовое оружие и HP класса/стороны */
+  buildWeaponSlots();
+
+  if (MATCH.phase === 'buy') {
+    const at = teamSpawnPoint(MATCH.team);
+    PLAYER.x = at.x; PLAYER.y = at.y;
+    renderBuy();
+    showScreen('buy');
+    updateHud();
+    toast('Сторона: ' + TEAM_INFO[newTeam].name + ' · класс ' + CLASSES[newCls].name, 2200);
+    return;
+  }
+
+  /* в бою — возрождаемся на спавне новой стороны */
+  const at = teamSpawnPoint(MATCH.team);
+  PLAYER.x = at.x; PLAYER.y = at.y;
+  PLAYER.hp = PLAYER.maxhp;
+  PLAYER.invuln = 2.5;
+  PLAYER.reloading = 0;
+  PLAYER.pitch = 0;
+  PLAYER.stance = 'stand'; PLAYER.eyeH = EYE; PLAYER.jumpH = 0; PLAYER.vy = 0;
+  PLAYER.onGround = true; PLAYER.bipod = false; PLAYER.mounted = null;
+  PLAYER.respawnT = 0; PLAYER.lastHitBy = null;
+  PLAYER.yaw = spawnYaw(MATCH.team, at);
+  MATCH.paused = false;
+  hideScreens();
+  els.hud.classList.remove('hidden');
+  els.lockNote.classList.toggle('hidden', MOUSE.locked);
+  updateHud();
+  toast('Смена стороны: ' + TEAM_INFO[newTeam].full + ' · ' + CLASSES[newCls].name, 2400);
+}
+
+function leaveSwitch() {
+  if (SWITCH.origin === 'buy') {
+    renderBuy();
+    showScreen('buy');
+    updateHud();
+    return;
+  }
+  MATCH.paused = false;
+  hideScreens();
+  els.hud.classList.remove('hidden');
+  els.lockNote.classList.toggle('hidden', MOUSE.locked);
+  updateHud();
+}
+
+function cancelSwitch() {
+  if (SWITCH.origin === 'buy') { renderBuy(); showScreen('buy'); }
+  else { showScreen('pause'); }   /* остаёмся на паузе */
+}
+
 /* ---------------- привязка интерфейса ---------------- */
 function bindUi() {
   const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
@@ -5867,6 +5998,16 @@ function bindUi() {
   on('meAgainBtn', () => { startMatch(MATCH.team, MATCH.cls); });
   on('meMenuBtn', () => returnToMenu());
   on('resumeBtn', () => togglePause());
+  on('switchBtn', () => openSwitch('pause'));
+  on('switchBuyBtn', () => openSwitch('buy'));
+  ['ussr', 'axis'].forEach(id => on('sw_team_' + id, () => { SWITCH.team = id; renderSwitch(); }));
+  const swg = $('swClassGrid');
+  if (swg) swg.addEventListener('click', e => {
+    const b = e.target.closest('.class-card'); if (!b) return;
+    SWITCH.cls = b.dataset.cls; renderSwitch();
+  });
+  on('swApplyBtn', () => applySwitch());
+  on('swCancelBtn', () => cancelSwitch());
   on('pauseMenuBtn', () => { MATCH.paused = false; returnToMenu(); });
   ['cfgRound', 'cfgTarget', 'cfgBuy'].forEach(id => {
     const el = $(id); if (el) el.addEventListener('change', () => { readMatchConfig(); renderTeamSelect(); });
@@ -5965,6 +6106,7 @@ window.__DBG = {
   startMatch: startMatch, startRound: startRound, deploy: deploy, buyWeapon: buyWeapon, buyMortarAmmo: buyMortarAmmo,
   fireMortar: fireMortar, tryMountMortar: tryMountMortar, dismountMortar: dismountMortar, mountMortar: mountMortar, deployPlayerMortar: deployPlayerMortar,
   useAbility: useAbility, addScore: addScore, endRound: endRound, nextRoundOrEnd: nextRoundOrEnd,
+  openSwitch: openSwitch, applySwitch: applySwitch, renderSwitch: renderSwitch, SWITCH: SWITCH,
   endMatch: endMatch, returnToMenu: returnToMenu,
   fire: function () { fireWeapon(); },
   look: function (x, y, yaw, pitch) { PLAYER.x = x; PLAYER.y = y; PLAYER.yaw = yaw; PLAYER.pitch = pitch || 0; syncCamera(); },
